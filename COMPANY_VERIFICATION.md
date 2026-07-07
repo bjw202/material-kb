@@ -10,6 +10,82 @@
 - `backup/polymer-research-handoff/doxa_retrieval_guide.md` — retrieval 관점 구조 가이드. 이하 **\[RG\]**.
 - 두 문서가 상충하는 지점(§C-4 children)은 **\[HO\]를 우선**하되 실물로 재확인한다.
 
+## 회사 작업 가이드 — 순서대로 붙여넣는 프롬프트
+
+> 회사 PC에서 이 레포를 클론한 뒤, **doxa zip 파일들을 `data/doxa_in/` 폴더에 넣고** 아래 프롬프트를 Claude Code에 순서대로 붙여넣으면 됩니다. 프롬프트마다 안전장치(수정 금지 범위·보고 의무)가 이미 들어 있으니 그대로 쓰세요. 한 단계가 끝나고 보고를 확인한 뒤 다음 단계로 넘어가세요.
+
+### 0단계. 환경 점검 (클론 직후 1회)
+
+```
+이 레포를 방금 클론했다. 환경을 점검하라:
+1. `uv sync` 실행 (실패하면 사내 프록시/미러 문제일 수 있으니 오류를 그대로 보여줘라)
+2. `uv run pytest -q` — 전건 통과 확인 (122건 기준)
+3. `claude -p "Reply OK" --model haiku --output-format json` 1회 실행해
+   LLM 게이트웨이가 쓸 claude CLI가 동작하고 usage(토큰·비용)가 반환되는지 확인
+4. Windows면 콘솔 한글이 깨지는지 보고, 깨지면 PYTHONUTF8=1 설정을 안내하라
+아무 파일도 수정하지 마라. 결과만 항목별로 보고하라.
+```
+
+### 1단계. 진짜 doxa 최초 검증 (zip 1편으로, 가장 중요)
+
+```
+data/doxa_in/ 에 진짜 doxa zip을 넣어뒀다. 그중 1편으로 mock 가정을 검증하라.
+COMPANY_VERIFICATION.md와 TROUBLESHOOTING.md §1(불변식)을 먼저 읽고 시작하라.
+
+1. `uv run python adapters/doxa_zip.py data/doxa_in/{파일명}.zip --out data/doxa_out/_verify/`
+   실행 — verify_contract 자동 검사 결과(🟢 항목)를 통과/실패 목록으로 보고하라.
+2. 🟡 항목(A-4, C-4, D-1, D-2, D-3, E-3~E-6, F-1, F-2)을 체크리스트의 "확인 방법"
+   그대로 실행해 하나씩 판정하라. 특히 E-3(위첨자 소실)은 지수 표기가 있는 표를 찾아
+   진짜로 어떻게 깨지는지(104로 뭉개짐 / 보존 / 다른 형태) 반드시 확인하라.
+3. 어긋난 항목은 체크리스트의 "어긋나면 고칠 곳"에 따라 adapters/ 안에서만 고쳐라.
+   engine/ 을 고쳐야 할 것 같으면 고치지 말고 이유와 함께 보고만 하라 (seam 위반).
+4. 확인 결과를 COMPANY_VERIFICATION.md 해당 항목에 확인일자와 함께 기록하라.
+완료 기준: verify 전건 통과 + 🟡 전 항목 판정 기록 + `uv run pytest -q` 전건 통과.
+```
+
+### 2단계. 첫 인제스트 — 비용 확인 후 1편 실측
+
+```
+검증이 끝난 zip 1편을 실제로 인제스트하라. 절차:
+1. doc_id를 정하라 ({제1저자성}{연도}_{슬러그}, 예: kim2024_pps_cf)
+2. 먼저 dry-run으로 비용 계획만 보고하라:
+   `uv run python -m engine.ingest --src data/doxa_out/_verify/ --doc-id {doc_id} --dry-run`
+3. 내가 승인하면 --dry-run 없이 실행하고, 끝나면 kb/docs/{doc_id}/metrics.json의
+   실측(호출수·토큰·비용 USD)과 레코드 수(자동확정/검수대기)를 보고하라.
+4. `uv run python -m engine.kb_status` 결과도 함께 보여줘라.
+주의: 실패(exit 1)하면 조용히 재시도하지 말고 stderr를 그대로 보여라.
+```
+
+이어서 검수: `/kb-review {doc_id}` — 표 단위로 원본 이미지와 대조하며 "ok" 또는 수정 지시를 주면 됩니다. **첫 1편은 자동확정된 레코드도 몇 개 표본으로 열어 원본과 맞는지 확인하세요** (진짜 doxa에서 자동확정 정책이 유효한지의 첫 증거가 됩니다).
+
+### 3단계. 배치 인제스트 (남은 zip 전부)
+
+```
+data/doxa_in/ 의 나머지 zip들을 배치 인제스트하라. 규칙:
+1. 반드시 한 편씩 직렬로 (병렬 금지 — TROUBLESHOOTING.md §1 불변식 3)
+2. 각 편마다: doxa_zip 정규화 → verify 통과 확인 → ingest → 편당 비용 보고
+3. 제목이 비슷한 zip은 중복 후보다 — 첫 페이지를 대조해 중복이면 건너뛰고 보고하라
+4. 파일명이 특허요약(선행특허요약_ 접두)이거나 스캔본으로 보이면(verify 실패,
+   OCR 깨진 텍스트) 인제스트하지 말고 목록으로 분리해 보고하라 (별도 처리 대상)
+5. 누적 비용이 $10에 접근하면 멈추고 보고하라
+전부 끝나면 kb_status 요약 + 총비용 + 검수 대기열 목록을 보고하라.
+```
+
+### 4단계. 일상 사용
+
+- 검수: `/kb-review` (대기열 있는 문서 목록에서 선택)
+- 질문: `/kb-query {연구 질문}` — 모든 수치에 출처 앵커, 없으면 없다고 답함
+- 빈칸·모순: `/kb-gap` → 리서치 주제 도출
+- 상태·비용: `/kb-status` — 세션 시작 시 먼저 실행
+- 새 zip이 오면: `data/doxa_in/`에 넣고 3단계 프롬프트 재사용
+
+### 문제가 생기면
+
+- **하네스를 고쳐야 할 때**: 고치라고 지시하기 전에 `TROUBLESHOOTING.md`를 열어 §4(지시 절차)대로 — 커밋 체크포인트 먼저, 수정 허용 파일 명시, 완료 보고는 §5 헬스체크로 직접 재확인.
+- **specsheet를 넣기 전에**: 사내 문서의 외부 API 전송 가능 여부를 회사 정책으로 먼저 확인 (아래 G-3).
+
+---
+
 ## 검증 절차
 
 1. 진짜 doxa zip 1편을 `adapters/doxa_zip.py`로 정규화: `uv run python adapters/doxa_zip.py {real.zip} --out corpus/{doc_id}/`— 래핑 폴더가 있으면 벗기고(§A-1), 해제 후 `verify_contract`를 자동 실행한다. **오염 주입은 없다**(진짜 doxa는 이미 오염돼 있음).

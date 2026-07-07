@@ -1,8 +1,11 @@
 # 파생 인덱스 — build_index.py로 언제든 재생성
 kb/index/
 
-# mock-doxa 스테이징 출력 — PDF에서 재생성 가능 (corpus/는 커밋 대상)
+# mock-doxa 스테이징 출력 — PDF에서 재생성 가능
 data/doxa_out/
+# 회사에서 받은 진짜 doxa zip 투입함 — 원문이므로 내용물 커밋 금지 (폴더는 유지)
+data/doxa_in/*
+!data/doxa_in/.gitkeep
 
 # Python
 __pycache__/
