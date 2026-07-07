@@ -1,0 +1,23 @@
+# 문서유형: 제품 스펙시트 / TDS (ARCHITECTURE §2)
+id: specsheet
+name_ko: 스펙시트
+chunk_by: section
+card_fields:
+  - product_name
+  - manufacturer
+  - grade
+  - materials
+  - topics
+required_fields:
+  - test_standard   # 없으면 "unknown" 명시 (rules 참조)
+  - grade
+risks:
+  - unit_mismatch          # 표기 단위와 값 스케일 불일치
+  - missing_test_standard  # 시험 규격 누락
+  - multi_grade_merge      # 여러 grade 값이 한 행으로 병합
+  - scan_misread           # 스캔본 OCR 오독
+rules:
+  # grade마다 물성 세트가 다르므로 grade별로 레코드를 분리 강제.
+  separate_records_per_grade: true
+  # 시험 규격이 없으면 값을 버리지 말고 test_standard를 "unknown"으로 명시.
+  test_standard_default: "unknown"

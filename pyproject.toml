@@ -1,0 +1,16 @@
+[project]
+name = "material-llm-wiki"
+version = "0.1.0"
+description = "폴리머 연구 지식베이스 — 결정적-우선 인제스트 + 에이전트형 검색 엔진"
+requires-python = ">=3.12"
+dependencies = [
+    "pymupdf>=1.27",
+    "pyyaml>=6.0",
+    "duckdb>=1.0",
+    "jsonschema>=4.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]

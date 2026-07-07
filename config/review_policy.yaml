@@ -1,0 +1,29 @@
+# 계층적 검수 경계 (ARCHITECTURE §6). 정책은 데이터 — 강화 조건 추가 시 코드 수정 불필요.
+
+# 자동 확정: 아래 전건을 모두 충족할 때만 confirmed_by: auto
+auto_confirm:
+  require_all:
+    - deterministic_checks_all_pass    # 전사일치·재파싱일치·앵커실재·레지스트리실재
+    - material_matched_confirmed_registry  # 이미 confirmed된 항목에 매칭 (신규 델타 아님)
+    - mapping_confidence: high         # 컬럼 매핑 high + 결정적 헤더 휴리스틱과 무충돌
+  no_flags:
+    - doxa_corrupted
+    - doxa_corrupted_candidate   # 맨숫자 "104" 등 위첨자 소실 후보(범위 밖) → 항상 검수
+    - range_hint_outlier         # 정규화 값이 물성 range_hint 자릿수 이탈
+    - needs_image_review
+    - secondary_ambiguous
+    - footnote_ambiguous
+
+# 플래그 조건부 규칙: no_flags처럼 무조건 막지 않고 조건 충족 시 자동확정 허용.
+flag_rules:
+  # ×10 마커가 있어 구조적으로 복구된 지수값: 복구값이 물성 range_hint 안이면
+  # 자동확정 허용, 밖이거나 힌트 없으면(extra 물성 등) 사람 검수. (§handoff 판정)
+  superscript_recovered:
+    auto_confirm_if: range_ok
+
+# 사람 검수: 하나라도 걸리면 tier-2 (kb/review/{doc_id}.md 표 단위 적재)
+human_review_always:
+  - new_canonical_id     # 신규 canonical ID 판정
+  - text_kind_records    # 본문 text 레코드 전건
+  - card_key_claims      # 카드 key_claims (문서당 1회, 가벼움)
+  - property_extra       # 비핵심 자유문자열 물성(XRD/DSC 파생량 등)은 검수 거쳐야 confirmed

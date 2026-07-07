@@ -1,0 +1,18 @@
+# 문서유형: 학술 논문 (ARCHITECTURE §2, §8)
+id: paper
+name_ko: 학술 논문
+chunk_by: page
+card_fields:
+  - title
+  - authors
+  - year
+  - venue
+  - materials
+  - topics
+  - key_claims
+  - highlight_pages
+risks:
+  - superscript_loss    # 위첨자 소실로 지수 오염 (10⁴→104)
+  - header_noise        # 러닝 헤더·푸터·페이지번호 본문 혼입
+  - two_column_reorder  # 2단 컬럼 읽기 순서 뒤섞임
+  - secondary_citation  # 표 안 문헌 인용 비교값 혼입

@@ -1,0 +1,51 @@
+# 재료 시드 레지스트리 (ARCHITECTURE §4). append-and-confirm 단조 성장.
+# class: polymer | carbon_filler | metal_filler | ceramic_filler | fiber
+# synonyms: 정규화 매칭용 표기 변형만 (엔진이 casefold 하므로 단순 대소문자 변형은 넣지 않음).
+# status: confirmed (시드), added_by: seed
+
+materials:
+  # --- polymers ---
+  - {id: peek, name: PEEK, synonyms: ["poly(ether ether ketone)", "polyetheretherketone", "poly ether ether ketone"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pps, name: PPS, synonyms: ["poly(phenylene sulfide)", "polyphenylene sulfide", "poly phenylene sulfide"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pei, name: PEI, synonyms: ["polyetherimide", "poly(ether imide)", "Ultem"], class: polymer, status: confirmed, added_by: seed}
+  - {id: psu, name: PSU, synonyms: ["polysulfone", "poly(sulfone)", "PSf"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pesu, name: PESU, synonyms: ["polyethersulfone", "poly(ether sulfone)", "PES"], class: polymer, status: confirmed, added_by: seed}
+  - {id: ppsu, name: PPSU, synonyms: ["polyphenylsulfone", "poly(phenyl sulfone)", "Radel"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pekk, name: PEKK, synonyms: ["poly(ether ketone ketone)", "polyetherketoneketone"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pai, name: PAI, synonyms: ["polyamide-imide", "poly(amide imide)", "Torlon"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pi, name: PI, synonyms: ["polyimide", "poly(imide)", "Kapton"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pc, name: PC, synonyms: ["polycarbonate", "poly(carbonate)"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pp, name: PP, synonyms: ["polypropylene", "poly(propylene)", "iPP"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pe, name: PE, synonyms: ["polyethylene", "poly(ethylene)", "HDPE", "LDPE", "high-density polyethylene", "low-density polyethylene", "UHMWPE"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pa, name: PA, synonyms: ["polyamide", "poly(amide)", "nylon", "nylon 6", "nylon 66", "nylon-6", "nylon-66", "PA6", "PA66", "PA12"], class: polymer, status: confirmed, added_by: seed}
+  - {id: epoxy, name: epoxy, synonyms: ["epoxy resin", "EP", "DGEBA", "epoxide"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pvdf, name: PVDF, synonyms: ["poly(vinylidene fluoride)", "polyvinylidene fluoride", "poly(vinylidene difluoride)"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pdms, name: PDMS, synonyms: ["poly(dimethylsiloxane)", "polydimethylsiloxane", "silicone rubber"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pu, name: PU, synonyms: ["polyurethane", "poly(urethane)", "TPU", "thermoplastic polyurethane"], class: polymer, status: confirmed, added_by: seed}
+  - {id: pmma, name: PMMA, synonyms: ["poly(methyl methacrylate)", "polymethyl methacrylate", "acrylic", "PMMA resin"], class: polymer, status: confirmed, added_by: seed}
+  - {id: ps, name: PS, synonyms: ["polystyrene", "poly(styrene)", "GPPS", "HIPS"], class: polymer, status: confirmed, added_by: seed}
+  - {id: ptfe, name: PTFE, synonyms: ["poly(tetrafluoroethylene)", "polytetrafluoroethylene", "Teflon"], class: polymer, status: confirmed, added_by: seed}
+
+  # --- carbon fillers ---
+  - {id: carbon-fiber, name: carbon fiber, synonyms: ["CF", "carbon fibre", "탄소섬유", "carbon-fiber", "chopped carbon fiber", "milled carbon fiber", "MCF", "PAN-based carbon fiber"], class: fiber, status: confirmed, added_by: seed}
+  - {id: glass-fiber, name: glass fiber, synonyms: ["GF", "glass fibre", "유리섬유", "glass-fiber", "E-glass", "chopped glass fiber"], class: fiber, status: confirmed, added_by: seed}
+  - {id: graphene, name: graphene, synonyms: ["single-layer graphene", "few-layer graphene", "FLG", "pristine graphene", "graphene sheet"], class: carbon_filler, status: confirmed, added_by: seed}
+  - {id: graphene-nanoplatelets, name: graphene nanoplatelets, synonyms: ["GNP", "GNPs", "graphene nanoplatelet", "graphite nanoplatelets", "xGnP"], class: carbon_filler, status: confirmed, added_by: seed}
+  - {id: graphene-oxide, name: graphene oxide, synonyms: ["GO", "graphite oxide"], class: carbon_filler, status: confirmed, added_by: seed}
+  - {id: reduced-graphene-oxide, name: reduced graphene oxide, synonyms: ["rGO", "RGO", "reduced GO", "thermally reduced graphene oxide", "TRGO"], class: carbon_filler, status: confirmed, added_by: seed}
+  - {id: carbon-nanotube, name: carbon nanotube, synonyms: ["CNT", "CNTs", "carbon nanotubes", "탄소나노튜브"], class: carbon_filler, status: confirmed, added_by: seed}
+  - {id: mwcnt, name: MWCNT, synonyms: ["multi-walled carbon nanotube", "multiwalled carbon nanotube", "MWCNTs", "multi-wall CNT", "MWNT"], class: carbon_filler, status: confirmed, added_by: seed}
+  - {id: swcnt, name: SWCNT, synonyms: ["single-walled carbon nanotube", "singlewalled carbon nanotube", "SWCNTs", "single-wall CNT", "SWNT"], class: carbon_filler, status: confirmed, added_by: seed}
+  - {id: carbon-black, name: carbon black, synonyms: ["CB", "carbon-black", "conductive carbon black", "acetylene black"], class: carbon_filler, status: confirmed, added_by: seed}
+  - {id: mxene, name: MXene, synonyms: ["Ti3C2", "Ti3C2Tx", "Ti₃C₂Tₓ", "titanium carbide MXene"], class: carbon_filler, status: confirmed, added_by: seed}
+
+  # --- metal fillers ---
+  - {id: copper, name: copper, synonyms: ["Cu", "copper powder", "copper particles", "구리"], class: metal_filler, status: confirmed, added_by: seed}
+  - {id: nickel, name: nickel, synonyms: ["Ni", "nickel powder", "nickel particles", "니켈"], class: metal_filler, status: confirmed, added_by: seed}
+  - {id: silver, name: silver, synonyms: ["Ag", "silver nanoparticles", "AgNP", "silver flakes", "은"], class: metal_filler, status: confirmed, added_by: seed}
+  - {id: aluminum, name: aluminum, synonyms: ["Al", "aluminium", "aluminum powder", "알루미늄"], class: metal_filler, status: confirmed, added_by: seed}
+
+  # --- ceramic fillers ---
+  - {id: boron-nitride, name: boron nitride, synonyms: ["BN", "h-BN", "hexagonal boron nitride", "boron nitride nanosheets", "BNNS"], class: ceramic_filler, status: confirmed, added_by: seed}
+  - {id: alumina, name: alumina, synonyms: ["Al2O3", "Al₂O₃", "aluminum oxide", "aluminium oxide", "corundum"], class: ceramic_filler, status: confirmed, added_by: seed}
+  - {id: silica, name: silica, synonyms: ["SiO2", "SiO₂", "silicon dioxide", "fumed silica", "quartz"], class: ceramic_filler, status: confirmed, added_by: seed}

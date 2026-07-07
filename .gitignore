@@ -1,0 +1,24 @@
+# 파생 인덱스 — build_index.py로 언제든 재생성
+kb/index/
+
+# mock-doxa 스테이징 출력 — PDF에서 재생성 가능 (corpus/는 커밋 대상)
+data/doxa_out/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# ── public 레포 제외 대상 (저작권·사내 맥락) ──
+# 논문 원문 PDF — 출판사 저작권(재배포 금지). 로컬 보관, 회사는 진짜 doxa로 인제스트
+polymer-paper-download/
+# 논문 전문 재구성물(text.md·표·페이지 이미지) — 원문과 동일한 저작권 지위
+corpus/
+kb/docs/
+kb/review/
+# 재설계 이전 레거시 컨텍스트 문서(사내 서비스·워크플로 서술 포함) — 로컬 백업
+backup/

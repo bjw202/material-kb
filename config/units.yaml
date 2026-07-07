@@ -1,0 +1,190 @@
+# 단위 정규화·변환 계수 데이터 (ARCHITECTURE §1, §4).
+# 여기는 계수 데이터만 — 실제 변환 계산은 엔진 코드(expand_records/units 헬퍼)가 한다.
+# 변환 규약: value_canonical = value_raw * factor + offset  (offset은 온도에만 사용).
+#   역변환(정규→표시)은 코드가 계수를 역산.
+# aliases: 파싱용 단위 표기 변형. 엔진이 casefold + 공백/특수문자 정규화 후 매칭한다.
+
+dimensions:
+
+  conductivity:
+    canonical_unit: "S/m"
+    units:
+      "S/m":
+        factor: 1.0
+        aliases: ["S/m", "S m-1", "S·m⁻¹", "S m^-1", "Sm-1", "siemens/m", "siemens per meter"]
+      "S/cm":
+        factor: 100.0
+        aliases: ["S/cm", "S cm-1", "S·cm⁻¹", "Scm-1", "S/cm.", "siemens/cm"]
+      "kS/m":
+        factor: 1000.0
+        aliases: ["kS/m", "kS m-1"]
+
+  resistivity:
+    canonical_unit: "Ω·m"
+    units:
+      "Ω·m":
+        factor: 1.0
+        aliases: ["Ω·m", "ohm·m", "ohm m", "Ω m", "ohm.m", "Ωm", "ohm-m"]
+      "Ω·cm":
+        factor: 0.01
+        aliases: ["Ω·cm", "ohm·cm", "ohm cm", "Ω cm", "ohm.cm", "Ωcm", "ohm-cm"]
+      "Ω/sq":
+        # 면저항(sheet resistance) — 별도 물리량이지만 표기 혼용 방지용으로 파싱만 인지.
+        factor: 1.0
+        aliases: ["Ω/sq", "ohm/sq", "Ω/□", "ohms per square", "Ω sq-1"]
+
+  thermal_conductivity:
+    canonical_unit: "W/m·K"
+    units:
+      "W/m·K":
+        factor: 1.0
+        aliases: ["W/m·K", "W/mK", "W m-1 K-1", "W/(m·K)", "W/(m K)", "W m^-1 K^-1", "Wm-1K-1", "W/m/K", "W·m⁻¹·K⁻¹", "W m-1 K-1.", "W/(mK)"]
+      "mW/m·K":
+        factor: 0.001
+        aliases: ["mW/m·K", "mW/mK", "mW m-1 K-1", "mW/(m·K)"]
+
+  decibel:
+    canonical_unit: "dB"
+    units:
+      "dB":
+        factor: 1.0
+        aliases: ["dB", "decibel", "dB SE", "(dB)"]
+
+  stress:
+    canonical_unit: "MPa"
+    units:
+      "MPa":
+        factor: 1.0
+        aliases: ["MPa", "N/mm²", "N/mm2", "N mm-2", "MN/m²", "MPa."]
+      "GPa":
+        factor: 1000.0
+        aliases: ["GPa", "GPa."]
+      "kPa":
+        factor: 0.001
+        aliases: ["kPa"]
+      "Pa":
+        factor: 1.0e-6
+        aliases: ["Pa"]
+      "kgf/cm²":
+        factor: 0.0980665
+        aliases: ["kgf/cm²", "kgf/cm2", "kg/cm²", "kg/cm2", "kgf cm-2", "kgf/cm^2"]
+      "psi":
+        factor: 0.00689476
+        aliases: ["psi", "lbf/in²", "lbf/in2", "lb/in²", "PSI"]
+      "ksi":
+        factor: 6.89476
+        aliases: ["ksi", "KSI"]
+
+  modulus:
+    canonical_unit: "GPa"
+    units:
+      "GPa":
+        factor: 1.0
+        aliases: ["GPa", "GPa."]
+      "MPa":
+        factor: 0.001
+        aliases: ["MPa", "N/mm²", "N/mm2", "N mm-2", "MPa."]
+      "kgf/cm²":
+        factor: 9.80665e-5
+        aliases: ["kgf/cm²", "kgf/cm2", "kg/cm²", "kg/cm2", "kgf cm-2"]
+      "psi":
+        factor: 6.89476e-6
+        aliases: ["psi", "lbf/in²", "lbf/in2", "PSI"]
+      "Msi":
+        factor: 6.89476
+        aliases: ["Msi", "msi", "10^6 psi"]
+
+  percent:
+    canonical_unit: "%"
+    units:
+      "%":
+        factor: 1.0
+        aliases: ["%", "percent", "pct", "% "]
+
+  temperature:
+    canonical_unit: "°C"
+    units:
+      "°C":
+        factor: 1.0
+        offset: 0.0
+        aliases: ["°C", "degC", "deg C", "C", "℃", "oC", "°C."]
+      "K":
+        factor: 1.0
+        offset: -273.15
+        aliases: ["K", "Kelvin", "deg K"]
+      "°F":
+        # value_canonical = (raw - 32) * 5/9 = raw*(5/9) + (-32*5/9). 코드가 factor·offset 적용.
+        factor: 0.5555555555555556
+        offset: -17.77777777777778
+        aliases: ["°F", "degF", "deg F", "F", "℉"]
+
+  impact_energy_area:
+    canonical_unit: "kJ/m²"
+    units:
+      "kJ/m²":
+        factor: 1.0
+        aliases: ["kJ/m²", "kJ/m2", "kJ m-2", "kJ/(m²)", "kJ·m⁻²"]
+      "J/m²":
+        factor: 0.001
+        aliases: ["J/m²", "J/m2", "J m-2"]
+      "J/m":
+        # 노치 폭 기반 표기(단위 다름) — 파싱만 인지, 자동 변환하지 않음.
+        factor: 1.0
+        aliases: ["J/m", "J m-1"]
+      "ft·lb/in":
+        factor: 1.0
+        aliases: ["ft·lb/in", "ft-lb/in", "ft lb/in", "ft·lbf/in"]
+
+  cte:
+    canonical_unit: "ppm/K"
+    units:
+      "ppm/K":
+        factor: 1.0
+        aliases: ["ppm/K", "ppm K-1", "ppm/°C", "ppm/C", "ppm ℃-1", "μm/m·K", "µm/m/K", "µm/(m·K)"]
+      "10⁻⁶/K":
+        factor: 1.0
+        aliases: ["10⁻⁶/K", "10^-6/K", "10-6/K", "1e-6/K", "×10⁻⁶ K⁻¹", "10^-6 K-1"]
+      "10⁻⁵/K":
+        factor: 10.0
+        aliases: ["10⁻⁵/K", "10^-5/K", "10-5/K", "1e-5/K"]
+      "/K":
+        factor: 1.0e+6
+        aliases: ["/K", "K-1", "K^-1", "1/K", "°C-1", "/°C", "1/°C"]
+
+  density:
+    canonical_unit: "g/cm³"
+    units:
+      "g/cm³":
+        factor: 1.0
+        aliases: ["g/cm³", "g/cm3", "g cm-3", "g/cc", "g·cm⁻³", "gm/cm3", "g/mL", "g cm^-3"]
+      "kg/m³":
+        factor: 0.001
+        aliases: ["kg/m³", "kg/m3", "kg m-3", "kg·m⁻³"]
+
+  hardness:
+    # 경도 스케일 간 변환은 물리적으로 성립하지 않음 — 스케일을 unit으로 기록만, 교차 변환 금지.
+    canonical_unit: "Shore D"
+    cross_scale_convertible: false
+    units:
+      "Shore D":
+        factor: 1.0
+        aliases: ["Shore D", "ShoreD", "Shore-D", "Sh D", "HDD"]
+      "Shore A":
+        factor: 1.0
+        aliases: ["Shore A", "ShoreA", "Shore-A", "Sh A", "HDA"]
+      "Rockwell R":
+        factor: 1.0
+        aliases: ["Rockwell R", "HRR", "R scale"]
+      "Rockwell M":
+        factor: 1.0
+        aliases: ["Rockwell M", "HRM", "M scale"]
+      "Vickers":
+        factor: 1.0
+        aliases: ["Vickers", "HV", "VHN"]
+
+  dimensionless:
+    canonical_unit: "dimensionless"
+    units:
+      "dimensionless":
+        factor: 1.0
+        aliases: ["dimensionless", "-", "—", "n/a", "unitless", "a.u.", "arb. units"]

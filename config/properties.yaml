@@ -1,0 +1,145 @@
+# 핵심 물성 20종 (ARCHITECTURE §9.1 확정). core는 confirmed 고정.
+# value_range_hint: SI 정규(default_unit) 기준 폴리머 복합재에서 물리적으로 그럴듯한 [저, 고].
+#   오염 후보(위첨자 소실 등) 탐지의 보조 신호일 뿐, 하드 필터 아님.
+# aliases: 실제 논문/스펙시트 표기 변형·약어·기호 (엔진이 casefold 하므로 대소문자 변형은 최소화).
+
+properties:
+  - id: electrical_conductivity
+    name_ko: 전기전도도
+    aliases: ["electrical conductivity", "σ", "sigma", "EC", "conductivity", "elec. conductivity", "DC conductivity"]
+    default_unit: "S/m"
+    dimension: conductivity
+    value_range_hint: [1.0e-14, 1.0e+6]
+
+  - id: volume_resistivity
+    name_ko: 체적저항
+    aliases: ["volume resistivity", "resistivity", "ρ", "rho", "ρv", "specific resistance", "electrical resistivity", "surface resistivity"]
+    default_unit: "Ω·m"
+    dimension: resistivity
+    value_range_hint: [1.0e-6, 1.0e+16]
+
+  - id: thermal_conductivity
+    name_ko: 열전도도
+    aliases: ["thermal conductivity", "κ", "k", "λ", "TC", "thermal conduct.", "heat conductivity", "kappa", "lambda"]
+    default_unit: "W/m·K"
+    dimension: thermal_conductivity
+    value_range_hint: [0.05, 100.0]
+
+  - id: emi_se
+    name_ko: EMI 차폐효율
+    aliases: ["EMI SE", "SE", "SE_T", "SET", "shielding effectiveness", "EMI shielding", "total shielding effectiveness", "EMI SE_T", "electromagnetic shielding"]
+    default_unit: "dB"
+    dimension: decibel
+    value_range_hint: [0.0, 120.0]
+
+  - id: tensile_strength
+    name_ko: 인장강도
+    aliases: ["tensile strength", "TS", "σ_t", "σt", "ultimate tensile strength", "UTS", "tensile str.", "σb", "strength at break"]
+    default_unit: "MPa"
+    dimension: stress
+    value_range_hint: [1.0, 8000.0]
+
+  - id: tensile_modulus
+    name_ko: 인장탄성률
+    aliases: ["tensile modulus", "Young's modulus", "E", "elastic modulus", "modulus", "E_t", "tensile mod.", "Young modulus"]
+    default_unit: "GPa"
+    dimension: modulus
+    value_range_hint: [0.001, 1000.0]
+
+  - id: elongation_at_break
+    name_ko: 파단신율
+    aliases: ["elongation at break", "elongation", "strain at break", "ε_b", "εb", "EAB", "elong. at break", "breaking elongation", "ultimate strain"]
+    default_unit: "%"
+    dimension: percent
+    value_range_hint: [0.1, 2000.0]
+
+  - id: flexural_strength
+    name_ko: 굴곡강도
+    aliases: ["flexural strength", "FS", "bending strength", "σ_f", "σf", "flexural str.", "flex strength", "modulus of rupture", "MOR"]
+    default_unit: "MPa"
+    dimension: stress
+    value_range_hint: [1.0, 3000.0]
+
+  - id: flexural_modulus
+    name_ko: 굴곡탄성률
+    aliases: ["flexural modulus", "FM", "bending modulus", "E_f", "flex modulus", "flexural mod.", "modulus of elasticity in bending"]
+    default_unit: "GPa"
+    dimension: modulus
+    value_range_hint: [0.001, 500.0]
+
+  - id: impact_strength
+    name_ko: 충격강도
+    aliases: ["impact strength", "impact", "Izod", "Charpy", "notched impact strength", "impact resistance", "IS", "notched Izod", "unnotched impact"]
+    default_unit: "kJ/m²"
+    dimension: impact_energy_area
+    value_range_hint: [0.5, 200.0]
+
+  - id: ifss
+    name_ko: 계면전단강도
+    aliases: ["IFSS", "interfacial shear strength", "τ", "τ_IFSS", "interfacial strength", "fiber-matrix adhesion", "interfacial shear strength"]
+    default_unit: "MPa"
+    dimension: stress
+    value_range_hint: [1.0, 200.0]
+
+  - id: ilss
+    name_ko: 층간전단강도
+    aliases: ["ILSS", "interlaminar shear strength", "τ_ILSS", "short beam strength", "SBS", "interlaminar strength"]
+    default_unit: "MPa"
+    dimension: stress
+    value_range_hint: [1.0, 200.0]
+
+  - id: glass_transition_temp
+    name_ko: 유리전이온도
+    aliases: ["glass transition temperature", "Tg", "T_g", "glass transition", "glass transition temp"]
+    default_unit: "°C"
+    dimension: temperature
+    value_range_hint: [-150.0, 450.0]
+
+  - id: melting_temp
+    name_ko: 융점
+    aliases: ["melting temperature", "Tm", "T_m", "melting point", "melt temperature", "melting temp", "Tmelt"]
+    default_unit: "°C"
+    dimension: temperature
+    value_range_hint: [-100.0, 500.0]
+
+  - id: crystallinity
+    name_ko: 결정화도
+    aliases: ["crystallinity", "Xc", "X_c", "degree of crystallinity", "% crystallinity", "crystalline fraction", "Xc(%)"]
+    default_unit: "%"
+    dimension: percent
+    value_range_hint: [0.0, 100.0]
+
+  - id: cte
+    name_ko: 열팽창계수
+    aliases: ["CTE", "coefficient of thermal expansion", "α", "alpha", "thermal expansion coefficient", "linear CTE", "α_L", "thermal expansivity"]
+    default_unit: "ppm/K"
+    dimension: cte
+    value_range_hint: [-5.0, 300.0]
+
+  - id: density
+    name_ko: 밀도
+    aliases: ["density", "ρ", "rho", "specific gravity", "SG", "bulk density", "apparent density"]
+    default_unit: "g/cm³"
+    dimension: density
+    value_range_hint: [0.5, 12.0]
+
+  - id: hardness
+    name_ko: 경도
+    aliases: ["hardness", "Shore", "Shore A", "Shore D", "Rockwell", "Vickers", "durometer", "Shore hardness", "H"]
+    default_unit: "Shore D"
+    dimension: hardness
+    value_range_hint: [10.0, 100.0]
+
+  - id: dielectric_constant
+    name_ko: 유전상수
+    aliases: ["dielectric constant", "permittivity", "ε", "ε'", "εr", "ε_r", "relative permittivity", "Dk", "k (dielectric)"]
+    default_unit: "dimensionless"
+    dimension: dimensionless
+    value_range_hint: [1.0, 100000.0]
+
+  - id: dielectric_loss
+    name_ko: 유전손실
+    aliases: ["dielectric loss", "loss tangent", "tan δ", "tanδ", "tan delta", "Df", "dissipation factor", "loss factor", "ε''"]
+    default_unit: "dimensionless"
+    dimension: dimensionless
+    value_range_hint: [1.0e-5, 10.0]

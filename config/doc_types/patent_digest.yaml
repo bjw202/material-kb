@@ -1,0 +1,6 @@
+# 문서유형: 특허 다이제스트 (ARCHITECTURE §1) — 스텁, 회사 TODO
+id: patent_digest
+name_ko: 특허 다이제스트
+chunk_by: patent_number
+patent_regex: "(?:US|EP|KR|JP|CN)\\d{6,}"
+status: deferred_company_todo
