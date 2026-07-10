@@ -217,6 +217,70 @@ def test_confirm_delta_backfill_idempotent(doc_delta):
     assert res2["backfilled"] == []
 
 
+# ── 파생 인덱스 갱신 ───────────────────────────────────────────────────
+# 검수 확정은 records.yaml의 status를 바꾼다. 인덱스를 다시 세우지 않으면 방금 확정한
+# 레코드가 --status confirmed 질의에서 조용히 빠진다(ingest/reexpand와 같은 계열의 버그).
+def _confirmed_ids(repo) -> list[str]:
+    from engine.query_records import run_query
+    return [r["record_id"] for r in run_query(repo, status="confirmed")]
+
+
+def _draft_ids(repo) -> list[str]:
+    from engine.query_records import run_query
+    return [r["record_id"] for r in run_query(repo, status="draft")]
+
+
+def test_confirm_table_refreshes_index(doc):
+    from engine.build_index import build_index
+    build_index(doc)                      # 낡은 인덱스가 있는 상황 재현
+    assert _confirmed_ids(doc) == []
+
+    ar.confirm_table("d", "p1-t1", repo_root=doc)
+    assert sorted(_confirmed_ids(doc)) == ["r-p1-t1-r1-c1", "r-p1-t1-r2-c1"]
+
+
+def test_confirm_records_refreshes_index(doc):
+    from engine.build_index import build_index
+    build_index(doc)
+    ar.confirm_records("d", ["r-p1-t1-r1-c1"], repo_root=doc)
+    assert _confirmed_ids(doc) == ["r-p1-t1-r1-c1"]
+
+
+def test_reject_records_refreshes_index(doc):
+    from engine.build_index import build_index
+    build_index(doc)
+    assert "r-p2-t1-r1-c1" in _draft_ids(doc)
+
+    ar.reject_records("d", ["r-p2-t1-r1-c1"], "위첨자 오독", repo_root=doc)
+    # rejected는 draft에서도 confirmed에서도 빠진다(원문은 records.yaml에 보존).
+    assert "r-p2-t1-r1-c1" not in _draft_ids(doc)
+    assert "r-p2-t1-r1-c1" not in _confirmed_ids(doc)
+
+
+def test_confirm_delta_refreshes_index(doc_delta):
+    """델타 병합의 materials 되채움도 인덱스에 반영된다."""
+    from engine.build_index import build_index
+    from engine.query_records import run_query
+    build_index(doc_delta)
+    # 되채움 전: materials가 비어 있어 재료 필터에 걸리지 않는다.
+    assert run_query(doc_delta, material="nickel-coated-carbon-fiber") == []
+
+    ar.confirm_delta("d2", "all", repo_root=doc_delta)
+    rows = run_query(doc_delta, material="nickel-coated-carbon-fiber")
+    assert [r["record_id"] for r in rows] == ["r-p1-t1-r1-c1"]
+
+
+def test_confirm_table_no_index_refresh_on_refusal(doc):
+    """재검증 실패로 확정을 거부하면 인덱스도 건드리지 않는다."""
+    from engine.build_index import build_index, index_path
+    build_index(doc)
+    before = index_path(doc).stat().st_mtime_ns
+
+    res = ar.confirm_table("d", "p2-t1", repo_root=doc)
+    assert res["ok"] is False
+    assert index_path(doc).stat().st_mtime_ns == before
+
+
 # ── finalize ───────────────────────────────────────────────────────────
 def test_finalize_refuses_when_pending(doc):
     res = ar.finalize("d", repo_root=doc)
@@ -232,5 +296,6 @@ def test_finalize_success(doc):
     card = yaml.safe_load((doc / "kb" / "docs" / "d" / "card.yaml").read_text(encoding="utf-8"))
     assert card["status"] == "confirmed"
     assert not (doc / "kb" / "review" / "d.md").exists()
-    # build_index가 있으면 재빌드, 없으면 soft skip — 둘 다 finalize 성공.
-    assert res["index"] == "rebuilt" or res["index"].startswith("skip")
+    # 인덱스 재빌드는 필수다 — 실패를 삼키고 "확정됨"을 보고하면 안 된다.
+    assert res["index"] == "rebuilt"
+    assert sorted(_confirmed_ids(doc)) == ["r-p1-t1-r1-c1", "r-p1-t1-r2-c1"]

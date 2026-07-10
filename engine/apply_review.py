@@ -19,6 +19,7 @@ from pathlib import Path
 
 import yaml
 
+from engine.build_index import build_index
 from engine.check_records import _html_to_text, check_record
 from engine.expand_records import extract_composition
 from engine.match_registry import MaterialRegistry
@@ -26,6 +27,16 @@ from engine.merge_registry import add_synonyms, merge_deltas
 from engine.normalize_materials import load_local_delta
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _refresh_index(repo_root: Path) -> None:
+    """records.yaml을 바꾼 뒤 파생 인덱스를 다시 세운다.
+
+    안 하면 방금 확정·거부한 레코드가 질의에서 낡은 status로 조용히 나온다
+    (ingest·reexpand와 같은 계열). 실패는 삼키지 않는다 — 인덱스가 틀린 채로
+    "확정됨"을 보고하느니 멈추는 게 낫다.
+    """
+    build_index(repo_root=repo_root)
 
 
 # ── 로드·저장 ──────────────────────────────────────────────────────────
@@ -125,6 +136,7 @@ def confirm_table(doc_id: str, table_id: str, *, repo_root: Path = REPO_ROOT) ->
         r["confirmed_by"] = "human"
     _save_records(doc_dir, doc_id, records)
     remaining_tables = _regenerate_queue(doc_id, records, tables, repo_root)
+    _refresh_index(repo_root)
     return {"ok": True, "confirmed": len(targets),
             "remaining_review_tables": remaining_tables,
             "pending": _pending_count(records)}
@@ -156,6 +168,7 @@ def confirm_records(doc_id: str, ids: list[str], *, repo_root: Path = REPO_ROOT)
 
     _save_records(doc_dir, doc_id, records)
     remaining = _regenerate_queue(doc_id, records, tables, repo_root)
+    _refresh_index(repo_root)
     return {"ok": True, "confirmed": confirmed, "skipped": skipped,
             "remaining_review_tables": remaining, "pending": _pending_count(records)}
 
@@ -181,6 +194,7 @@ def reject_records(doc_id: str, ids: list[str], reason: str,
 
     _save_records(doc_dir, doc_id, records)
     remaining = _regenerate_queue(doc_id, records, tables, repo_root)
+    _refresh_index(repo_root)
     return {"ok": True, "rejected": rejected, "missing": missing,
             "remaining_review_tables": remaining, "pending": _pending_count(records)}
 
@@ -266,6 +280,7 @@ def confirm_delta(doc_id: str, which: str, *, repo_root: Path = REPO_ROOT) -> di
     registry = MaterialRegistry(materials_path=materials_path, local_delta=remaining_local)
     tables = _load_tables(doc_dir)
     backfilled = _backfill_materials(doc_id, doc_dir, registry, tables, repo_root)
+    _refresh_index(repo_root)   # 되채운 materials/fillers가 재료 필터에 걸려야 한다
 
     return {"ok": True, "merged": merge_result["added"],
             "synonyms_added": syn_result["added"], "backfilled": backfilled,
@@ -306,19 +321,12 @@ def finalize(doc_id: str, *, repo_root: Path = REPO_ROOT) -> dict:
     if review_path.exists():
         review_path.unlink()
 
-    # 인덱스 재빌드 — 다른 에이전트가 병렬 구현 중이니 soft import(없거나 실패해도 finalize는 성공).
-    index_status = "skip(build_index 미구현)"
-    try:
-        from engine import build_index  # type: ignore
-        build_index.build_index(repo_root=repo_root)
-        index_status = "rebuilt"
-    except Exception as exc:  # noqa: BLE001
-        index_status = f"skip({type(exc).__name__})"
+    _refresh_index(repo_root)
 
     confirmed = sum(1 for r in records if r.get("status") == "confirmed")
     rejected = sum(1 for r in records if r.get("status") == "rejected")
     return {"ok": True, "confirmed": confirmed, "rejected": rejected,
-            "index": index_status}
+            "index": "rebuilt"}
 
 
 # ── CLI ────────────────────────────────────────────────────────────────
