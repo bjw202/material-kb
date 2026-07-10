@@ -71,7 +71,7 @@ mock_doxa에서 **버리는 것**:
 | --- | --- | --- | --- |
 | §3-1 `ingest_parse.py:43-66` `normalize_caption` | "T A B L E 2"→"Table 2" 자간 보정 | **자간 보정 로직 제거** | doxa 고유 출력 버그에 대한 *내용 수정* 보정. pdf_direct는 자간을 벌리지 않으므로 죽은 코드가 아니라 원문을 건드릴 수 있는 위험 코드 — 제거가 심플·안전 |
 | §3-2 `parse_values.py` `doxa_corrupted_candidate` | 맨숫자 `10\d{1,2}` + range_hint 밖 → 오염 후보 | **존치,** `superscript_loss_candidate`**로 개명** | 위첨자 소실은 doxa만의 버그가 아니라 *모든* PDF 추출기의 잠재 실패 모드(span 병합 실패 시 동일 증상). 값을 만들지 않고 검수로만 보내는 가드 = 프로젝트 취지(신뢰성) 그 자체 |
-| §3-3 `expand_records.py:42-46` 회전표 문자반전 감지 | `]85[` 패턴 → 검수행 | **존치, 플래그명 중립화(**`reversed_text_candidate`**)** | 회전 페이지 텍스트 추출은 어느 파서든 뒤집힐 수 있음. 5줄짜리 무비용 가드, 오탐 시에도 검수로 갈 뿐 |
+| §3-3 `expand_records.py:42-46` 회전표 문자반전 감지 | `]85[` 패턴 → 검수행 | **존치, 무변경** *(P2 구현 시 정정: 실물 플래그는 애초에 중립명 `needs_image_review`였음 — 주석의 doxa 문구만 중립화, 별도 플래그 신설은 공유 플래그 계약을 깨는 스코프 확장이라 기각)* | 회전 페이지 텍스트 추출은 어느 파서든 뒤집힐 수 있음. 5줄짜리 무비용 가드, 오탐 시에도 검수로 갈 뿐 |
 
 연동 개명: `records.yaml`의 `flags` 값, `config/review_policy.yaml`의 자동확정 조건, `check_records.py`·검수 스킬 문구에서 `doxa_corrupted` 계열 명칭을 일괄 교체. 기존 레코드는 D4 재인제스트로 자연 재생성되므로 마이그레이션 스크립트 불요.
 
