@@ -33,7 +33,7 @@
 | 4 | `value_raw`**와** `corpus/`**는 불변** | 원문이 틀려 보여도 원문 필드는 못 고친다(전사 정직성의 근거). 수정은 검수에서 별도 필드로 | 레코드의 value_raw를 고치는 코드, corpus/ 밑에 쓰는 코드는 위반 |
 | 5 | `kb/metrics.jsonl`**은 append-only, 삭제 금지** | 토큰 경제가 1급 제약이라 측정 이력이 곧 증거다. **실제로 빌드 중 sonnet이 "정리"하면서 이걸 지워 실측 증거가 사라진 사고가 있었다** | 어떤 정리·리셋 작업에서도 이 파일은 예외 |
 | 6 | `config/materials.yaml`**은 append-and-confirm — 파괴적 재빌드 금지** | "사전을 정리해서 새로 만들자"는 기존 레코드들의 canonical ID 참조를 전부 끊는다. 추가만 가능, 재구성은 사람 승인 필요 | id 삭제·개명이 들어간 diff는 위반 |
-| 7 | **엔진은 doxa 계약(corpus/ 구조)만 안다 — doxa에 대한 가정은** `adapters/`**에만** | 진짜 doxa가 mock과 다를 때 "어댑터만 고치면 되는" 구조를 지키는 것. 엔진에 doxa 특수처리가 들어가면 이 보장이 깨진다 | 엔진 수정으로 doxa 차이를 흡수하려 하면 위반 — COMPANY_VERIFICATION.md의 "수정 위치"를 따르라 |
+| 7 | **엔진은 corpus 계약(corpus/ 구조)만 안다 — 파서에 대한 가정은** `adapters/`**에만** | 파서가 바뀌어도(doxa든 pdf_direct든) "어댑터만 고치면 되는" 구조를 지키는 것. 엔진에 파서 특수처리가 들어가면 이 보장이 깨진다 | 엔진 수정으로 파서 차이를 흡수하려 하면 위반 — 수정은 `adapters/`에서 |
 | 8 | **임베딩·벡터DB·외부DB·그래프 시각화 금지** | 범위 밖(과잉 금지). 임베딩은 "코퍼스 수백 편 초과 또는 grep 검색 실패가 검수 중 반복 관찰"일 때만 사용자가 재검토한다 | 의존성 추가(faiss, chromadb 등)는 위반 |
 | 9 | **top-level 진입점은** `engine/ingest.py` **하나** | 빌드 중 승격 경로가 2개 생겨 혼선이 났었다. 새 CLI·새 경로를 만들기 전에 기존 것을 확장할 수 있는지 먼저 확인 | 같은 일을 하는 두 번째 스크립트가 생기면 위반 |
 
@@ -62,7 +62,7 @@
 ### 실수 4. "친절한" 복구·fallback을 추가한다
 
 - **예측 시나리오** (전신 프로젝트에서 실재): 파싱이 애매하면 "그럴듯한 값으로 복구"하거나, 오류 나면 "건너뛰고 계속"하는 코드를 넣는다. 전자는 **값을 지어내는 것**이고(이 시스템의 존재 이유를 부정), 후자는 실패를 침묵시켜 데이터 구멍을 만든다.
-- **대책**: 모호하면 값을 만들지 말고 **플래그를 남겨 검수로 보낸다**(`needs_image_review`, `doxa_corrupted_candidate`가 그 예). 실패하면 조용히 계속하지 말고 **exit 1으로 멈추고 이유를 출력**한다(게이트웨이 상한 초과 처리와 같은 철학).
+- **대책**: 모호하면 값을 만들지 말고 **플래그를 남겨 검수로 보낸다**(`needs_image_review`, `superscript_loss_candidate`가 그 예). 실패하면 조용히 계속하지 말고 **exit 1으로 멈추고 이유를 출력**한다(게이트웨이 상한 초과 처리와 같은 철학).
 
 ### 실수 5. 지시를 "불가능하다"고 자체 판단하고 건너뛴다
 
@@ -78,12 +78,15 @@
 
 - **실제 관찰**: 같은 문서의 map 호출이 어떤 실행에선 입력 93k, 다른 실행에선 331k로 청구됐다. `claude -p`가 내부적으로 여러 턴을 돌면 캐시 재읽기가 누적돼 입력 토큰이 배가된다. 프롬프트가 커진 게 아니라 **턴 수가 는 것**이다.
 - **대책**: 비용이 이상하면 `kb/docs/{문서}/metrics.json`에서 호출별 내역을 본다. 문서당 호출이 3종을 넘으면 재시도 폭주(스키마 검증 실패 반복), 호출당 입력이 갑자기 크면 멀티턴 의심. 개선 후보: 게이트웨이의 `claude -p`에 `--max-turns 1` 제한 추가(단, JSON 한 번에 못 만들면 재시도가 늘 수 있으니 1편 실측으로 확인 후 채택).
+- **P4 실측 결과(2026-07-10, 2편 재인제스트)**: `--max-turns 1`은 태스크별로 효과가 갈렸다. map_tables는 입력 331k→48k(7배↓), make_card는 94k→47k(절반)로 줄었고 둘 다 재시도 0회였다. 반면 normalize_materials는 응답이 미매칭 재료 수에 비례해 커지는 구조라 1턴 완결 실패가 재현됐다(미매칭 12건 문서에서 2회 재현). → 채택안: 게이트웨이 내부에 태스크별 표 `TASK_MAX_TURNS = {map_tables: 1, make_card: 1}`를 두고 나머지 태스크는 무제한(안전측)으로 둔다. 전역 강제는 하지 않는다.
 
 ---
 
 ## 3. 증상별 트러블슈팅 — 회사에서 겪을 순서대로
 
-### 3-1. 진짜 doxa 최초 검증 단계
+### 3-1. [폐기 2026-07-10, doxa 제거] 진짜 doxa 최초 검증 단계
+
+> 이 절은 doxa 어댑터가 실사용 중이던 시기의 기록이며 현재는 적용되지 않는다(`adapters/pdf_direct.py`로 대체, 사유는 `REFACTOR_PDF_DIRECT.md`). 역사 기록으로 본문을 보존한다.
 
 | 증상 | 원인 후보 | 대처 |
 | --- | --- | --- |
@@ -151,8 +154,8 @@ uv run python -m engine.kb_status               # ④ 상태·비용에 이상 �
 
 ```bash
 uv run pytest -q                                          # 전체 테스트 (현재 122건 기준)
-uv run python adapters/verify_contract.py data/doxa_out/12_graphene_nanoplatelets_pp_composites  # 계약 자가검증
-uv run python -m engine.ingest --src data/doxa_out/12_graphene_nanoplatelets_pp_composites --doc-id _healthcheck --dry-run   # 파이프라인 계획 (LLM 호출 없음)
+uv run python adapters/verify_contract.py data/staging/12_graphene_nanoplatelets_pp_composites  # 계약 자가검증
+uv run python -m engine.ingest --src data/staging/12_graphene_nanoplatelets_pp_composites --doc-id _healthcheck --dry-run   # 파이프라인 계획 (LLM 호출 없음)
 uv run python -m engine.build_index                       # 파생 인덱스 재생성 (멱등이어야 함)
 uv run python -m engine.kb_status                         # 상태 화면 정상 출력
 uv run python -m engine.gap_report | head -20             # 갭 리포트 정상 출력

@@ -26,8 +26,7 @@ material-llm-wiki/
 │       ├── specsheet.yaml         # grade 분리 강제, test_standard 필수, 단위 리스크
 │       └── patent_digest.yaml     # 특허번호 정규식 분할 — 스텁 (회사 TODO)
 ├── adapters/
-│   ├── mock_doxa.py               # PDF → doxa 출력 구조 (집 개발용) + 오염 주입
-│   └── doxa_zip.py                # 진짜 doxa zip → corpus/ (회사에서 이것만 손봄)
+│   └── pdf_direct.py               # PDF → corpus 계약(v1) 직접 변환 (스키마는 doxa에서 유래)
 ├── engine/                        # 도메인 무관 파이썬 (uv 프로젝트)
 │   ├── llm_gateway.py             # LLM 호출 유일 통로: claude -p, 스키마 검증, usage 기록, 상한
 │   ├── ingest_parse.py            # [결정적] output.json 재귀 파싱 → text.md, tables/*.json, 교차검증
@@ -43,7 +42,7 @@ material-llm-wiki/
 │   ├── query_records.py           # [결정적] 수치·범주 필터 CLI (LLM 눈대중 금지)
 │   ├── gap_report.py              # [결정적] 커버리지 매트릭스 + 모순 탐지
 │   └── kb_status.py               # 상태: 문서별 단계, 검수 대기열, 토큰 지출
-├── corpus/{doc_id}/               # 어댑터 산출 = doxa 계약 그대로 (이후 불변)
+├── corpus/{doc_id}/               # 어댑터 산출 = corpus 계약(v1) 그대로 (이후 불변)
 │   ├── output.json
 │   ├── markdown/output.md, markdown/images/{page}p_{id}.jpeg
 │   └── page_image/page_{N}.jpeg
@@ -60,7 +59,7 @@ material-llm-wiki/
 │   └── index/                     # 파생 인덱스 (.gitignore, build_index로 재생성)
 ├── .claude/skills/{ingest,review,query,gap,research,status}/SKILL.md
 ├── CLAUDE.md                      # 운영 모델·답변 규칙·토큰 규율
-├── COMPANY_VERIFICATION.md        # mock→진짜 doxa 검증 체크리스트
+├── COMPANY_VERIFICATION.md        # [폐기 2026-07-10, doxa 제거] mock→진짜 doxa 검증 체크리스트 (역사 기록)
 └── ARCHITECTURE.md                # 이 문서
 ```
 
@@ -70,15 +69,15 @@ material-llm-wiki/
 ## 2. 인제스트 파이프라인 — 단계와 책임
 
 ```
-PDF (집) ──ᵃ─→ corpus/{doc_id}/ ──ᵇ─→ text.md + tables/*.json ──ᶜ─→ 컬럼 매핑
+PDF ──ᵃ─→ corpus/{doc_id}/ ──ᵇ─→ text.md + tables/*.json ──ᶜ─→ 컬럼 매핑
                                                                       │
-   진짜 doxa zip (회사) ──ᵃ'─→ (동일)                                  ▼
+                                                                      ▼
 kb/review/{doc_id}.md ←──ᶠ── 티어 분류 ←──ᵉ── records.yaml ←──ᵈ── 결정적 전개
 ```
 
 | 단계 | 종류 | 내용 |
 | --- | --- | --- |
-| a. adapter | 결정적 | PDF→doxa 구조(mock) 또는 zip 해체(doxa_zip). 산출 후 `corpus/{doc_id}/` 불변. 페이지수 3중 일치(page-break 주석 = pages\[\] = page_image 수), 표 수 일치(md `<table>` = json TABLE) 교차검증, 불일치 시 exit 1. |
+| a. adapter | 결정적 | `pdf_direct.py`가 PDF를 직접 읽어 corpus 계약(v1) 구조로 변환(스키마는 doxa에서 유래). 산출 후 `corpus/{doc_id}/` 불변. 페이지수 3중 일치(page-break 주석 = pages\[\] = page_image 수), 표 수 일치(md `<table>` = json TABLE) 교차검증, 불일치 시 exit 1. |
 | b. parse | 결정적 | `output.json`의 `pages[].layout[]`을 **children 재귀 포함** 순회(md가 아니라 json이 소스). 정제 text.md(페이지 앵커 주석 유지), TABLE→`tables/p{N}-t{ID}.json`(html_raw 보존 + grid 전개), CAPTION 자간 정규화("T A B L E 2"→"Table 2") 후 bbox 근접도로 표 매칭. 서지 기계 필드(title/authors/year)로 card 뼈대 생성. |
 | c. map | **LLM ①** | 문서의 전 표를 **한 번의 번들 호출**로 컬럼 의미 매핑. 입력: 표마다 caption + 헤더 행 + 표본 행 2–3개 (전체 grid 아님). 출력(JSON, 스키마 검증): 표별 {방향, property/value/unit/condition 컬럼 지정, 열별 단위, 각주가 걸리는 행·열, secondary(문헌 인용값) 행, confidence, 플래그}. 검증 실패 표만 개별 재시도(상한 내). |
 | d. expand | 결정적 | 매핑+grid → 셀 1개=레코드 1개 long-format. `value_raw` 원문 불변(한 글자도 안 고침), 수치분해는 `parse_values.py`, 단위변환은 `units.yaml` 계수로 코드 계산, 조건·단위 전파(열머리→열 전체, 각주→표 전체), 앵커 `{doc,page,table:p{N}-t{ID},row,col}` 부여. 재료명은 `match_registry.py`로 canonical 자동 매칭(레지스트리가 클수록 여기서 끝나는 비율 증가 — 복리). |
@@ -88,7 +87,7 @@ kb/review/{doc_id}.md ←──ᶠ── 티어 분류 ←──ᵉ── record
 | f. tier | 결정적 | §6 기준으로 레코드를 자동확정 vs 사람검수로 분류, tier-2만 `kb/review/{doc_id}.md`에 표 단위로 적재. |
 
 - **LLM 호출 = 문서당 최대 3종**(map 번들, card, materials 필요시) + 재시도 상한. 문서 크기와 무관하게 호출 수 고정, 입력 토큰은 표 수에 선형.
-- 위첨자 소실 대응: `parse_values.py`가 수치 셀에서 오염 후보 패턴(예: `10\d{1,2}` 단독, `×10` 복구 케이스)을 결정적으로 탐지 → `doxa_corrupted: true` → 자동확정 불가, 검수 대기열에서 page_image 대조. **초안 단계에서 이미지를 열지 않는다.**
+- 위첨자 소실 대응: `parse_values.py`가 수치 셀에서 오염 후보 패턴(예: `10\d{1,2}` 단독, `×10` 복구 케이스)을 결정적으로 탐지 → `superscript_loss_candidate: true` → 자동확정 불가, 검수 대기열에서 page_image 대조. **초안 단계에서 이미지를 열지 않는다.** 위첨자 소실은 doxa 고유 버그가 아니라 모든 PDF 추출기의 잠재 실패 모드라 파서 무관의 가드로 존치한다.
 - 대형 문서 별도 취급 불필요: 호출이 번들 1회라 표 13개짜리도 입력만 커질 뿐 구조 동일. 번들 입력이 게이트웨이 상한(기본 30k 토큰)을 넘는 극단 케이스만 표 절반씩 2회로 분할(코드가 자동).
 
 ## 3. LLM 게이트웨이 — 토큰 경제의 측정 지점
@@ -97,6 +96,7 @@ kb/review/{doc_id}.md ←──ᶠ── 티어 분류 ←──ᵉ── record
 
 - 기능: 프롬프트 조립(`domain_context.md` 주입) → `claude -p` 실행 → JSON 스키마 검증(실패 시 상한 내 재시도) → `metrics.json`(문서별)·`kb/metrics.jsonl`(전역 append) 기록.
 - 상한: 문서당 호출 상한(기본 8: 3종 + 재시도 5), 호출당 입력 토큰 상한, 배치당 비용 상한(USD). 초과 시 해당 문서를 실패로 표시하고 **멈춘다**(조용히 계속하지 않음).
+- `--max-turns` 상한은 태스크별 차등(`TASK_MAX_TURNS = {map_tables: 1, make_card: 1}`, 나머지는 무제한): 실측(2026-07-10, 2편 재인제스트) map_tables 입력 331k→48k·make_card 94k→47k로 감소했으나 normalize_materials는 1턴 완결 실패가 재현돼 상한 대상에서 제외했다.
 - `--dry-run`: 호출하지 않고 계획(호출 수·입력 토큰 추정)만 출력. 배치 전 1편 실측 → 사용자가 상한 확정(§FABLE-REQ 4).
 - 모델: 게이트웨이 파라미터(작업별 config). 기본 제안은 §9 열린사항.
 - **보안 플래그 지점**: 게이트웨이가 외부 Anthropic API로 텍스트를 전송하는 유일한 지점이다. 사내 specsheet 처리 가능 여부는 회사 정책 확인 후 결정(사용자 소관) — 정책상 불가하면 이 파일 하나만 사내 엔드포인트로 교체하면 된다.
@@ -122,7 +122,7 @@ kb/review/{doc_id}.md ←──ᶠ── 티어 분류 ←──ᵉ── record
   source: {doc: satoh2025_gnp_pp, page: 5, table: p5-t12, row: 2, col: 3}
   status: draft                    # draft → confirmed
   confirmed_by: null               # auto | human
-  flags: []                        # doxa_corrupted | needs_image_review | mapping_low_confidence ...
+  flags: []                        # superscript_loss_candidate | needs_image_review | mapping_low_confidence ...
 ```
 
 - 함정 4규칙 준수: 샘플≠재료 / secondary 구분 / 단위·조건 전파 / 범위·검출한계·불확도를 뭉개지 않는 값 표현 (`value_qualifier: "<" | ">" | "~"`, `value_min/max`).
@@ -149,7 +149,7 @@ kb/review/{doc_id}.md ←──ᶠ── 티어 분류 ←──ᵉ── record
 1. 결정적 검증 전건 통과(전사일치·재파싱일치·앵커실재·레지스트리실재)
 2. 재료가 **이미 confirmed된** 레지스트리 항목에 자동 매칭됨 (신규 델타 아님)
 3. 컬럼 매핑 confidence=high **이고** 결정적 헤더 휴리스틱과 상충 없음
-4. 플래그 없음 (doxa_corrupted / needs_image_review / secondary 판정 애매 / 각주 모호 없음)
+4. 플래그 없음 (superscript_loss_candidate / needs_image_review / secondary 판정 애매 / 각주 모호 없음)
 
 **사람 검수** (tier-2) — 하나라도 걸리면: 신규 canonical ID 판정, 오염 후보, 매핑 저신뢰, secondary 애매, 본문 text 레코드 전건, 카드 key_claims(문서당 1회, 가벼움). 검수 대화는 기존 방식 유지: **표 단위**, page_image ↔ grid ↔ 파생 레코드 3단 대조, 수정 즉시 반영 후 `check_records.py` 재실행, 부분 확정 허용. 확정 시: status 전이 → 델타 직렬 병합 → 인덱스 재빌드.
 
@@ -170,18 +170,17 @@ kb/review/{doc_id}.md ←──ᶠ── 티어 분류 ←──ᵉ── record
 
 위임 모델(재설계): 지난 Advisor/Worker의 "배치를 서브에이전트에 위임"은 폐기한다. 배치성 작업은 **결정적 스크립트가 본체**이고 LLM 판단은 게이트웨이 안에 있으므로, 세션(메인이든 서브든 1개)은 스크립트 실행·오류 대응만 한다. 서브에이전트 fan-out 지점 자체가 없다 — 동시성 문제를 규율이 아니라 구조로 제거.
 
-## 8. mock-doxa 어댑터 (집 개발용)
+## 8. pdf_direct 어댑터
 
-pymupdf 기반, 산출은 doxa 계약과 동일 구조. 조사(2026-07-07, 6편) 반영:
+`adapters/pdf_direct.py`(pymupdf 기반)가 PDF를 직접 읽어 corpus 계약(v1) 구조로 변환한다. 계약 스키마 자체는 doxa에서 유래했지만(REFACTOR_PDF_DIRECT.md D1), doxa 실물에 대한 의존은 없다 — 조사(2026-07-07, 6편) 반영:
 
-- 텍스트: born-digital 6편 전제. 리가처(ﬁ/ﬂ)·soft hyphen(U+00AD) 정규화, 2단 컬럼 읽기 순서 재정렬, 위첨자 span 병합(`1.2×10⁴` 복원).
-- 레이아웃 근사: blocks→layout\[\] {id, type(TITLE/SECTION_HEADER/TEXT/CAPTION/TABLE/PICTURE/...), bbox, content}. 표는 `find_tables(strategy="text")` **필수**(기본 전략은 borderless 저널 표에서 0개) + "Table N" 캡션 정규식 이중 앵커링.
-- 표: raw HTML `<table><tbody>` 로 md에 인라인 + json TABLE.content 동일 — doxa와 같게.
+- 텍스트: born-digital 전제. 리가처(ﬁ/ﬂ)·soft hyphen(U+00AD) 정규화, 2단 컬럼 읽기 순서 재정렬, 위첨자 span 병합(`1.2×10⁴` 복원).
+- 레이아웃: blocks→layout\[\] {id, type(TITLE/SECTION_HEADER/TEXT/CAPTION/TABLE/PICTURE/...), bbox, content}. 표는 `find_tables(strategy="text")` **필수**(기본 전략은 borderless 저널 표에서 0개) + "Table N" 캡션 정규식 이중 앵커링.
+- 표: raw HTML `<table><tbody>` 로 md에 인라인 + json TABLE.content 동일.
 - 이미지: 그림·표 클립 → `markdown/images/{page}p_{id}.jpeg`, 전체 페이지 렌더 → `page_image/page_{N}.jpeg`.
-- **오염 주입**(기본 켜짐, `--clean`으로 끔): 위첨자 소실(10⁴→104 — 병합 복원한 것을 다시 doxa식으로 파괴), `\-` 하이픈 이스케이프, 문장 중 `<br />`, 캡션 자간 벌리기("T A B L E 2"), 헤더/푸터 노이즈 잔류. → 정제·`doxa_corrupted` 경로가 집에서 실제로 테스트된다.
-- OCR 스캔본·특허요약 변종은 집에서 만들지 않는다(원래 배치 제외 대상) — COMPANY_VERIFICATION.md에 회사 TODO로.
+- 실패 방침: 추출이 모호하면 값을 지어내지 않는다 — 표 추출 실패·캡션 매칭 실패는 exit 1로 멈추거나 명시 플래그로 검수에 넘긴다. OCR 필요 스캔본은 v1 범위 밖(감지 시 exit 1 + 사유 출력).
 
-어댑터 seam 규칙: **엔진은** `corpus/{doc_id}/` **구조만 본다.** doxa에 대한 모든 가정은 어댑터와 COMPANY_VERIFICATION.md에만 존재한다.
+어댑터 seam 규칙: **엔진은** `corpus/{doc_id}/` **구조만 본다.** 파서에 대한 가정은 `adapters/`에만 있다.
 
 ## 9. 열린 사항 — 초안 (사용자 확정 대상)
 

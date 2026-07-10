@@ -1,4 +1,4 @@
-"""pdf_direct 어댑터 — doxa 없이 born-digital PDF를 doxa 출력 계약과 동일한 구조로 변환한다.
+"""pdf_direct 어댑터 — doxa 없이 born-digital PDF를 corpus 계약(v1)과 동일한 구조로 변환한다.
 
 mock_doxa.py의 검증된 추출 코어(pymupdf 텍스트 정규화·표 복원·레이아웃 분류·이미지 클립)를
 승격한 것이다. mock_doxa와 달리 doxa 버그를 재현하지 않는다 — 이 어댑터의 산출물은 처음부터
@@ -25,7 +25,7 @@ from pathlib import Path
 
 import fitz  # PyMuPDF
 
-# verify_contract를 라이브러리로 재사용(doxa_zip.py와 같은 방식) — 산출 직후 자가검증한다.
+# verify_contract를 라이브러리로 재사용 — 산출 직후 자가검증한다.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import verify_contract  # noqa: E402
 
@@ -46,7 +46,7 @@ SUPERSCRIPT = {
 SUP_CHARS = set(SUPERSCRIPT.values())
 EXPONENT_INPUT = set(SUPERSCRIPT.keys())  # 위첨자로 취급 가능한 원본 문자
 
-# 진짜 doxa는 미디어 타입의 level을 항상 null로 준다(27건 전수 확인).
+# 계약상 미디어 타입의 level은 항상 null이다(doxa 시절 27건 전수 확인에서 유래).
 MEDIA_LEVEL_NULL = {"PICTURE", "CHART", "TABLE", "HEADER_IMAGE", "FOOTER_IMAGE"}
 
 CAPTION_RE = re.compile(r"^\s*(Table|Figure|Fig\.?|Scheme)\s*\d", re.IGNORECASE)
@@ -63,7 +63,7 @@ MIN_TEXT_CHARS = 200
 # ── 데이터 구조 ──────────────────────────────────────────────────────
 @dataclass
 class Element:
-    """layout[] 원소 하나. doxa 계약의 필드를 그대로 담는다."""
+    """layout[] 원소 하나. corpus 계약(v1)의 필드를 그대로 담는다."""
     id: int
     type: str
     bbox: dict
@@ -73,7 +73,7 @@ class Element:
     _clip: fitz.Rect | None = None  # 이미지 클립 영역(PICTURE/CHART/TABLE). 직렬화 제외.
 
     def to_json(self) -> dict:
-        # 미디어 타입의 level은 진짜 doxa에서 null이다(하류가 int를 가정하면 안 된다).
+        # 계약상 미디어 타입의 level은 null이다(하류가 int를 가정하면 안 된다).
         level = None if self.type in MEDIA_LEVEL_NULL else self.level
         return {
             "id": self.id,
@@ -635,7 +635,7 @@ def run(pdf_path: Path, out_dir: Path) -> dict:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="pdf_direct: PDF → doxa 출력 구조 (doxa 미사용)")
+    ap = argparse.ArgumentParser(description="pdf_direct: PDF → corpus 계약(v1) 구조 (doxa 미사용)")
     ap.add_argument("pdf", type=Path)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()

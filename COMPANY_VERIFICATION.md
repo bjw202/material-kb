@@ -1,5 +1,7 @@
 # COMPANY_VERIFICATION — mock→진짜 doxa 검증 체크리스트
 
+> **[폐기 2026-07-10]** 회사 DRM 제약이 풀려 doxa 어댑터를 걷어내고 PDF를 직접 읽는 `adapters/pdf_direct.py`로 전환했다(경위·결정은 `REFACTOR_PDF_DIRECT.md`). 이 체크리스트는 doxa 실물 검증 절차를 다루므로 더 이상 유효하지 않다. **역사 기록으로 보존**하며, 아래 본문은 수정하지 않았다.
+
 집에서 만든 `adapters/mock_doxa.py`는 진짜 doxa 출력을 흉내 낸 **가정의 집합**이다. 회사에서 진짜 doxa zip을 처음 받으면, 아래 각 가정을 실물 zip 1\~2편으로 확인하고, 어긋나는 항목만 지정 위치를 고친다.
 
 **원칙**: 진짜 doxa 의존 로직은 전부 어댑터 뒤에 있다. "체크리스트 확인 = `adapters/`만 손보는 일"이 되어야 하며, 엔진(`engine/`)을 고쳐야 하는 항목이 나오면 그건 seam 설계 위반이므로 즉시 보고 대상이다. 현재까지 발견된 필요한 수정은 **전부 어댑터 쪽**이다(§C-3 type 목록은 `adapters/verify_contract.py`에서 흡수 완료).
