@@ -21,6 +21,11 @@ _FRACTION_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(wt|vol)\.?\s*%", re.IGNORECASE)
 _LABEL_SPLIT_RE = re.compile(r"[/+,、]| and ", re.IGNORECASE)
 # 등급/그레이드 코드(재료 아님): 대문자+숫자 (M5, C20)
 _GRADE_CODE_RE = re.compile(r"^[A-Za-z]{1,3}\d{1,3}$")
+# 회전(landscape) 표에서 doxa가 셀 텍스트를 문자 단위로 반전시키는 오염이 있다
+# ("[58]"→"]85["). bbox에 회전 플래그가 없어 json만으론 감지할 수 없고, <br/>가 섞인
+# 셀은 단순 역순 복구도 맞지 않는다. 그래서 값을 고치지 않고 검수로 보낸다.
+# 닫는 대괄호가 여는 대괄호보다 먼저 오는 패턴은 정상 표 텍스트에 나오지 않는다.
+_REVERSED_BRACKET_RE = re.compile(r"\]\s*\d+\s*\[")
 
 
 def _detect_unit_rows(grid: list[list[str]], columns: dict,
@@ -235,7 +240,16 @@ def expand_table(table: dict, registry: MaterialRegistry,
                     records.append(rec)
 
     # composition_matrix / other: 물성 레코드 생성 대상 아님(조성은 필러 참조용).
+    if records and _looks_reversed(grid):
+        for rec in records:
+            rec.setdefault("flags", []).append("needs_image_review")
     return records
+
+
+def _looks_reversed(grid: list[list[str]]) -> bool:
+    """회전 표의 문자 반전 오염 트립와이어. 셀 하나라도 걸리면 표 전체가 의심스럽다."""
+    return any(_REVERSED_BRACKET_RE.search(cell)
+               for row in grid for cell in row if cell)
 
 
 def expand_document(tables: list[dict], registry: MaterialRegistry) -> ExpandResult:

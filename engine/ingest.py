@@ -18,6 +18,7 @@ from pathlib import Path
 
 import yaml
 
+from engine.build_index import build_index
 from engine.check_records import check_and_classify
 from engine.domain_config import property_ids
 from engine.expand_records import expand_document
@@ -147,6 +148,9 @@ def run_pipeline(doc_id: str, gateway: LLMGateway, *,
         yaml.safe_dump({"doc_id": doc_id, "records": expanded.records},
                        allow_unicode=True, sort_keys=False), encoding="utf-8")
     n_review_tables = _write_review_queue(doc_id, expanded.records, tables)
+    # records.yaml이 바뀌었으니 파생 인덱스를 다시 세운다. 안 하면 낡은 인덱스가 그대로
+    # 쓰여 방금 인제스트한 문서가 질의에서 "0건"으로 조용히 빠진다(LLM 무관·무비용).
+    build_index(REPO_ROOT)
 
     metrics = json.loads((doc_dir / "metrics.json").read_text(encoding="utf-8"))
     return {
@@ -176,6 +180,7 @@ def reexpand_document(doc_id: str) -> dict:
         yaml.safe_dump({"doc_id": doc_id, "records": expanded.records},
                        allow_unicode=True, sort_keys=False), encoding="utf-8")
     n_review_tables = _write_review_queue(doc_id, expanded.records, tables)
+    build_index(REPO_ROOT)   # 재전개도 records.yaml을 갈아엎는다 — 인덱스를 남기지 않는다.
     return {"doc_id": doc_id, "reexpand": True, "records": summary,
             "unmatched_materials": expanded.unmatched_materials,
             "review_tables": n_review_tables}

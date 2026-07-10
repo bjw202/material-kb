@@ -36,6 +36,93 @@ TABLE = {
 }
 
 
+# 회전(landscape) 표: doxa가 셀 텍스트를 문자 단위로 반전시킨다(회사 검증 A-5).
+# "Reference"→"ecnerefeR", "[58]"→"]85[". 값 자체는 복구하지 않고 검수로 보낸다.
+REVERSED_TABLE = {
+    "table_id": "p9-t3",
+    "doc_id": "demo",
+    "page": 9,
+    "caption": "Table 3. Literature comparison.",
+    "html_raw": (
+        "<table><tbody>"
+        "<tr><td>elpmaS</td><td>Tensile strength</td><td>ecnerefeR</td></tr>"
+        "<tr><td>PP</td><td>32.5</td><td>]85[</td></tr>"
+        "</tbody></table>"),
+    "grid": [
+        ["elpmaS", "Tensile strength", "ecnerefeR"],
+        ["PP", "32.5", "]85["],
+    ],
+    "mapping": {
+        "table_id": "p9-t3",
+        "orientation": "properties_in_columns",
+        "header_row": 0,
+        "label_col": 0,
+        "columns": [
+            {"index": 0, "role": "sample_label"},
+            {"index": 1, "role": "property", "property": "tensile_strength", "unit": "MPa"},
+            {"index": 2, "role": "other"},
+        ],
+        "confidence": "high",
+    },
+}
+
+
+def test_reversed_table_flags_all_records_for_review():
+    """A-5: 반전 트립와이어가 걸리면 그 표의 모든 레코드에 needs_image_review."""
+    reg = MaterialRegistry()
+    result = expand_document([REVERSED_TABLE], reg)
+    assert result.records, "레코드가 하나도 안 나오면 트립와이어를 확인할 수 없다"
+    for rec in result.records:
+        assert "needs_image_review" in rec["flags"]
+
+
+def test_reversed_table_values_untouched():
+    """값은 고치지 않는다(불변식 4) — 플래그만 부여."""
+    reg = MaterialRegistry()
+    rec = expand_document([REVERSED_TABLE], reg).records[0]
+    assert rec["value_raw"] == "32.5" and rec["value"] == 32.5
+
+
+def test_normal_table_not_flagged():
+    """정상 표에는 트립와이어가 걸리지 않는다(과탐지 억제)."""
+    reg = MaterialRegistry()
+    for rec in expand_document([TABLE], reg).records:
+        assert "needs_image_review" not in rec["flags"]
+
+
+IZOD_TABLE = {
+    "table_id": "p2-t1",
+    "doc_id": "demo",
+    "page": 2,
+    "caption": "Table 1. Izod impact strength.",
+    "html_raw": ("<table><tbody>"
+                 "<tr><td>Sample</td><td>Impact strength</td></tr>"
+                 "<tr><td>PP</td><td>70.66</td></tr>"
+                 "</tbody></table>"),
+    "grid": [["Sample", "Impact strength"], ["PP", "70.66"]],
+    "mapping": {
+        "table_id": "p2-t1",
+        "orientation": "properties_in_columns",
+        "header_row": 0,
+        "label_col": 0,
+        "columns": [
+            {"index": 0, "role": "sample_label"},
+            {"index": 1, "role": "property", "property": "impact_strength", "unit": "J/m"},
+        ],
+        "confidence": "high",
+    },
+}
+
+
+def test_izod_jm_yields_honest_missing_not_false_normalization():
+    """B-1: 선형(J/m) 값을 면적 차원 물성에 넣으면 정규화하지 않고 결측 + 플래그."""
+    reg = MaterialRegistry()
+    rec = expand_document([IZOD_TABLE], reg).records[0]
+    assert rec["value"] == 70.66 and rec["unit"] == "J/m"
+    assert rec["value_normalized"] is None
+    assert "unit_dimension_mismatch" in rec["flags"]
+
+
 def test_expand_produces_records():
     reg = MaterialRegistry()
     result = expand_document([TABLE], reg)

@@ -32,7 +32,9 @@ _NULLISH = {"", "-", "–", "—", "n/a", "na", "n.d.", "nd", "n.m.", "--",
             "not measured", "not determined", "tbd", "/", "±"}
 
 _NUM = r"[-+]?\d+(?:\.\d+)?"
-_MULT = r"[×x*·∙]"
+# 대문자 X도 곱셈기호다 — 실제 논문이 "6.8 X 10⁵ S/m"처럼 흔히 쓴다. 빠뜨리면 지수가
+# 플래그 없이 소실된다(value=6.8). 소문자만 허용하던 시절의 회귀는 test_parse_values 참조.
+_MULT = r"[×xX*·∙]"
 
 # 정상 유니코드 위첨자 지수: (가수)?(×)?10⁴
 _SUP_EXP_RE = re.compile(rf"({_NUM})?\s*{_MULT}?\s*10\s*([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+)")

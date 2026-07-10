@@ -90,6 +90,29 @@ def test_superscript_recovered():
     assert "superscript_recovered" in pv.flags
 
 
+def test_uppercase_x_multiplication_recovered():
+    """실제 논문은 곱셈기호로 대문자 X를 흔히 쓴다(회사 검증 A-4).
+
+    소문자만 허용하던 정규식은 지수를 플래그 없이 조용히 소실시켰다(value=6.8).
+    """
+    pv = parse_value("6.8 X 105")
+    assert pv.value == 680000.0
+    assert "superscript_recovered" in pv.flags
+
+
+def test_uppercase_x_with_unicode_superscript():
+    """대문자 X + 유니코드 위첨자가 살아있으면 가수를 잃지 않는다(복구 플래그 없음)."""
+    pv = parse_value("6.8 X 10⁵ S/m")
+    assert pv.value == 680000.0
+    assert "superscript_recovered" not in pv.flags
+
+
+def test_lowercase_x_multiplication_still_works():
+    pv = parse_value("1.2 x 104")
+    assert pv.value == 12000.0
+    assert "superscript_recovered" in pv.flags
+
+
 # ── 백분율·괄호 ────────────────────────────────────────────────────────
 def test_percent_attached():
     pv = parse_value("45%")

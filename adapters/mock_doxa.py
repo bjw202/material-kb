@@ -40,6 +40,9 @@ SUP_TO_ASCII = {v: (k if k != "−" else "-") for k, v in SUPERSCRIPT.items()}
 SUP_CHARS = set(SUPERSCRIPT.values())
 EXPONENT_INPUT = set(SUPERSCRIPT.keys())  # 위첨자로 취급 가능한 원본 문자
 
+# 진짜 doxa는 미디어 타입의 level을 항상 null로 준다(27건 전수 확인).
+MEDIA_LEVEL_NULL = {"PICTURE", "CHART", "TABLE", "HEADER_IMAGE", "FOOTER_IMAGE"}
+
 CAPTION_RE = re.compile(r"^\s*(Table|Figure|Fig\.?|Scheme)\s*\d", re.IGNORECASE)
 SECTION_RE = re.compile(r"^\s*(\d+(\.\d+)*\.?\s+[A-Z]|Abstract|Introduction|"
                         r"Conclusions?|References|Materials and Methods|"
@@ -61,14 +64,18 @@ class Element:
     # 어댑터 내부 전용(직렬화에서 제외되는 보조 필드)
     _clip: fitz.Rect | None = None          # 이미지 클립 영역 (PICTURE/CHART/TABLE)
     _md_lines: list[str] | None = None       # 이 원소의 원본 PDF 줄(br 주입 위치용)
+    _img_name: str | None = None             # 이미지 파일명 override(중첩 미디어)
+    _grid: list[list[str]] | None = None      # TABLE 전용: html 재생성용 격자
 
     def to_json(self) -> dict:
+        # 미디어 타입의 level은 진짜 doxa에서 null이다(하류가 int를 가정하면 안 된다).
+        level = None if self.type in MEDIA_LEVEL_NULL else self.level
         return {
             "id": self.id,
             "type": self.type,
             "bbox": self.bbox,
             "content": self.content,
-            "level": self.level,
+            "level": level,
             "children": [c.to_json() for c in self.children],
         }
 
@@ -324,7 +331,11 @@ def _column_spans(table_rows: list[list]) -> list[tuple[float, float]]:
 
 
 def grid_to_html(grid: list[list[str]]) -> str:
-    """grid → doxa식 raw HTML 표(thead 없음, tbody/tr/td, 셀 내 개행은 <br/>)."""
+    """grid → doxa식 raw HTML 표(thead 없음, tbody/tr/td, 셀 내 개행은 <br/>).
+
+    진짜 doxa는 닫는 </table> 뒤에 공백을 붙여 온다 — md와 "정확 일치" 비교하는
+    하류가 strip()을 빠뜨리면 여기서 걸린다.
+    """
     parts = ["<table><tbody>"]
     for row in grid:
         parts.append("<tr>")
@@ -332,8 +343,24 @@ def grid_to_html(grid: list[list[str]]) -> str:
             cell_html = cell.replace("\n", "<br/>")
             parts.append(f"<td>{cell_html}</td>")
         parts.append("</tr>")
-    parts.append("</tbody></table>")
+    parts.append("</tbody></table>  ")
     return "".join(parts)
+
+
+def table_html_for_md(html_raw: str, icon_name: str | None) -> str:
+    """md에 인라인되는 표 html. 셀 아이콘이 있으면 첫 데이터 셀 안에 그림참조를 끼워 넣는다.
+
+    진짜 doxa의 md는 이렇게 raw json content와 달라진다(정확 일치 검사가 깨지는 이유).
+    아이콘이 없는 표는 json content가 md에 바이트 그대로(뒤 공백까지) 인라인된다.
+    """
+    if not icon_name:
+        return html_raw
+    # 두 번째 <tr>(첫 데이터 행)의 첫 셀 끝에 그림참조 삽입.
+    rows = html_raw.split("<tr>")
+    if len(rows) < 3:
+        return html_raw
+    rows[2] = rows[2].replace("</td>", f" ![](images/{icon_name})</td>", 1)
+    return "<tr>".join(rows)
 
 
 # ── 그림(이미지) 영역 병합 ────────────────────────────────────────────
@@ -426,7 +453,7 @@ def process_page(page: fitz.Page, page_no: int, next_id) -> tuple[list[Element],
             if table is not None:
                 grid, trect = table
                 tbl_el = Element(next_id(), "TABLE", _bbox_dict(trect),
-                                 grid_to_html(grid), _clip=trect)
+                                 grid_to_html(grid), _clip=trect, _grid=grid)
                 elements.append(("__TABLE__", cap_el, tbl_el))
             else:
                 elements.append(cap_el)
@@ -498,6 +525,16 @@ class Corruptor:
             return text
         return "".join(SUP_TO_ASCII.get(ch, ch) for ch in text)
 
+    def mult_sign(self, text: str) -> str:
+        """곱셈기호 × → 대문자 X. 실제 논문·doxa가 흔히 쓰는 표기다.
+
+        위첨자 소실과 겹치면 "6.8 × 10⁵"가 "6.8 X 105"가 되어, 소문자만 허용하는
+        정규식은 지수를 플래그 없이 소실시킨다(value=6.8).
+        """
+        if not self.enabled:
+            return text
+        return re.sub(r"(?<=\d)\s*×\s*(?=\d)", " X ", text)
+
     def caption_spacing(self, text: str) -> str:
         """캡션 자간 벌리기: 'Table 2'→'T A B L E 2', 'Figure'→'F I G U R E'."""
         if not self.enabled:
@@ -532,6 +569,9 @@ def _clean_join(raw_lines: list[str]) -> str:
     return re.sub(r"[ \t]+", " ", merged).strip()
 
 
+REVERSED_BRACKET_RE = re.compile(r"\]\s*\d+\s*\[")   # "]85[" — 회전 표 반전 흔적
+
+
 def measure_corruption(md_text: str, json_obj: dict, enabled: bool,
                        clean_superscripts: int = 0) -> dict:
     """최종 산출물을 스캔해 오염 통계를 결정적으로 산출. verify가 재계산해 대조.
@@ -549,6 +589,8 @@ def measure_corruption(md_text: str, json_obj: dict, enabled: bool,
     sup_md = sum(1 for ch in md_text if ch in SUP_CHARS)
     spaced_json = sum(len(SPACED_CAPTION_RE.findall(c))
                       for t, c in all_content(json_obj) if t == "CAPTION")
+    reversed_json = sum(len(REVERSED_BRACKET_RE.findall(c))
+                        for _, c in all_content(json_obj))
     return {
         "enabled": enabled,
         # 위첨자 소실: 주입 건수(클린 형태에 존재하던 지수 문자 수) — 오염 모드에서 전부 소실.
@@ -559,6 +601,8 @@ def measure_corruption(md_text: str, json_obj: dict, enabled: bool,
         "spaced_captions_json": spaced_json,
         "hyphen_escaped_md": md_text.count("\\-"),
         "br_inserted_md": md_text.count(BR_TOKEN.strip()),
+        # 회전 표 반전 흔적(오염 모드에서만 나타난다).
+        "reversed_cells_json": reversed_json,
     }
 
 
@@ -619,6 +663,69 @@ def nest_children(page_elements: dict[int, list[Element]]) -> None:
         els[:] = new
 
 
+def inject_cell_icons(page_element_map: dict[int, list[Element]]) -> None:
+    """각 페이지 첫 TABLE에 셀 아이콘 PICTURE를 child로 주입(결정적).
+
+    진짜 doxa의 표는 셀 안 아이콘을 TABLE의 children으로 담아 오고, 그 이미지 파일명은
+    top-level 규칙({page}p_{id}.jpeg)이 아니라 전역카운터 {page}p__{n}.jpeg(언더스코어2)를
+    쓴다 — 로컬 id와 무관하다. 이 차이 때문에 실제 문서 3건이 등록 단계에서 이미지 누락으로
+    실패했으므로, mock도 반드시 이 구조를 만들어야 회귀가 잡힌다.
+
+    짝수 페이지의 첫 표에만 넣는다(결정적) — 아이콘 없는 표를 남겨야 "json content가 md에
+    바이트 그대로 인라인된다"는 검사 경로도 함께 살아 있는지 확인할 수 있다.
+    """
+    for page_no, els in page_element_map.items():
+        if page_no % 2 != 0:
+            continue
+        tables = [el for el in iter_tree(els) if el.type == "TABLE"]
+        if not tables:
+            continue
+        table = tables[0]
+        if any(c.type in ("PICTURE", "CHART") for c in table.children):
+            continue
+        max_id = max((el.id for el in iter_tree(els)), default=0)
+        tb = table.bbox
+        # 표 좌상단 안쪽의 작은 정사각형 = 셀 아이콘.
+        icon_rect = fitz.Rect(tb["l"] + 2, tb["t"] + 2,
+                              min(tb["l"] + 14, tb["r"]), min(tb["t"] + 14, tb["b"]))
+        table.children.append(Element(
+            max_id + 1, "PICTURE", _bbox_dict(icon_rect), "",
+            _clip=icon_rect, _img_name=f"{page_no}p__1.jpeg"))
+
+
+def corrupt_rotated_table(all_pages: list[list[Element]], corruptor: Corruptor) -> int:
+    """회전(landscape) 표의 문자 반전 오염을 문서의 마지막 표에 재현.
+
+    진짜 doxa는 회전된 표의 셀 텍스트를 통째로 뒤집어 온다("Reference"→"ecnerefeR",
+    "[58]"→"]85["). bbox에 회전 플래그가 없어 json만으론 감지할 수 없고, <br/>가 섞인
+    셀은 단순 역순 복구도 맞지 않는다 — 하류는 값을 고치지 않고 트립와이어로 검수를 유도한다.
+
+    회전 표는 문헌 비교표인 경우가 많아 참조 열(Reference, "[58]")을 함께 합성한다.
+    그래야 하류의 반전 탐지 패턴(닫는 대괄호가 먼저 오는 형태)이 실제로 발동한다.
+    반환: 반전시킨 셀 수(0이면 표가 없어 경로 미발동).
+    """
+    if not corruptor.enabled:
+        return 0
+    tables = [el for page in all_pages for el in iter_tree(page)
+              if el.type == "TABLE" and el._grid]
+    if not tables:
+        return 0
+    table = tables[-1]
+    grid = [list(row) for row in table._grid]
+    if len(grid) < 2:
+        return 0
+
+    # 참조 열 합성 후 그 열 전체를 문자 반전(= 회전 표의 셀 텍스트 반전).
+    n = 0
+    for i, row in enumerate(grid):
+        cell = "Reference" if i == 0 else f"[{57 + i}]"
+        row.append(cell[::-1])
+        n += 1
+    table._grid = grid
+    table.content = grid_to_html(grid)
+    return n
+
+
 def iter_tree(elements: list[Element]):
     """레이아웃 트리를 문서 순서(부모→자식) 깊이우선 순회."""
     for el in elements:
@@ -659,13 +766,18 @@ def build_markdown(all_pages: list[list[Element]], corruptor: Corruptor) -> str:
 
 def _md_element(el: Element, page_no: int, lines: list[str], corruptor: Corruptor) -> None:
     if el.type in ("PICTURE", "CHART"):
+        # 중첩 셀 아이콘은 표 셀 안에 인라인된다 — 독립 그림참조 줄을 만들지 않는다.
+        if el._img_name:
+            return
         fname = f"{page_no}p_{el.id}.jpeg"
         lines.append(f"![{fname}](images/{fname})")
         lines.append("")
         return
     if el.type == "TABLE":
-        # 표 html은 json content와 동일 문자열(위첨자 오염만 공유).
-        lines.append(corruptor.superscript(el.content))
+        # 표 html은 json content와 같은 오염을 공유하되, 셀 아이콘이 있으면 md만 달라진다.
+        icon = next((c._img_name for c in el.children if c._img_name), None)
+        html = corruptor.mult_sign(corruptor.superscript(el.content))
+        lines.append(table_html_for_md(html, icon))
         lines.append("")
         return
     if el.type == "CAPTION":
@@ -674,12 +786,12 @@ def _md_element(el: Element, page_no: int, lines: list[str], corruptor: Corrupto
         lines.append(text)
         lines.append("")
         return
-    # 본문류: 원본 줄로 br 주입 → 위첨자·하이픈 오염
+    # 본문류: 원본 줄로 br 주입 → 위첨자·곱셈기호·하이픈 오염
     if el._md_lines:
         text = corruptor.br_lines(el._md_lines)
     else:
         text = el.content
-    text = corruptor.hyphen_escape(corruptor.superscript(text))
+    text = corruptor.hyphen_escape(corruptor.mult_sign(corruptor.superscript(text)))
     prefix = {"TITLE": "# ", "SECTION_HEADER": "## "}.get(el.type, "")
     lines.append(prefix + text)
     lines.append("")
@@ -692,13 +804,13 @@ def build_json(name: str, all_pages: list[list[Element]], page_sizes: list[tuple
         # json content에도 위첨자·캡션 오염을 적용(하류가 json을 소스로 파싱).
         for el in iter_tree(page_els):
             if el.type == "TABLE":
-                el.content = corruptor.superscript(el.content)
+                el.content = corruptor.mult_sign(corruptor.superscript(el.content))
             elif el.type == "CAPTION":
                 el.content = corruptor.caption_spacing(corruptor.superscript(el.content))
             elif el.type in ("PICTURE", "CHART"):
                 el.content = ""
             else:
-                el.content = corruptor.superscript(el.content)
+                el.content = corruptor.mult_sign(corruptor.superscript(el.content))
         pages.append({
             "page_no": idx,
             "page_size": {"width": round(size[0], 2), "height": round(size[1], 2)},
@@ -735,22 +847,27 @@ def run(pdf_path: Path, out_dir: Path, clean: bool) -> dict:
 
     nest_children(page_element_map)
     # nest 후 all_pages는 같은 리스트 객체를 참조하므로 자동 반영됨.
+    inject_cell_icons(page_element_map)   # 표 셀 아이콘(중첩 PICTURE) — 구조 재현
 
     # 오염 전(클린 형태) 위첨자 문자 수 = 오염 모드에서 소실될 지수 개수(주입 건수).
     # build_json이 content를 오염시키기 전에 세어 둔다.
     clean_superscripts = sum(1 for p in all_pages for el in iter_tree(p)
                              for ch in el.content if ch in SUP_CHARS)
 
+    corruptor = Corruptor(enabled=not clean)
+    # 회전 표 반전은 표 content 자체를 바꾸므로 md·json 조립 전에 적용한다.
+    reversed_cells = corrupt_rotated_table(all_pages, corruptor)
+
     # 이미지 렌더 (page_image + PICTURE/CHART/TABLE 클립) — 오염과 무관.
+    # 중첩 셀 아이콘은 전역카운터 파일명({page}p__{n}.jpeg)을 쓴다.
     for i, page in enumerate(doc):
         page_no = i + 1
         render_clip(page, page.rect, out_dir / "page_image" / f"page_{page_no}.jpeg")
         for el in iter_tree(all_pages[i]):
             if el._clip is not None:
-                fname = f"{page_no}p_{el.id}.jpeg"
+                fname = el._img_name or f"{page_no}p_{el.id}.jpeg"
                 render_clip(page, el._clip, out_dir / "markdown" / "images" / fname)
 
-    corruptor = Corruptor(enabled=not clean)
     md = build_markdown(all_pages, corruptor)
     (out_dir / "markdown" / "output.md").write_text(md, encoding="utf-8")
 

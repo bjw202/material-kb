@@ -10,7 +10,7 @@ import pytest
 from engine import build_index as bi
 from engine import gap_report as gr
 from engine import kb_status as ks
-from engine.query_records import run_query
+from engine.query_records import format_rows, run_query
 
 
 def _rec(rid, doc, page, table, row, col, sample, materials, fillers, prop,
@@ -282,3 +282,15 @@ def test_status_totals_and_stages(kb):
     assert st["registry"]["pending_deltas"] == 3
     # 렌더가 예외 없이.
     assert "지식베이스 상태" in ks.format_status(st)
+
+
+# ── 컴팩트 출력 포맷 (회사 검증 B-3) ──────────────────────────────────
+def test_table_format_shows_conditions(kb):
+    """conditions가 컴팩트 표에 노출된다 — std_dev를 별개 측정치로 오인하지 않도록."""
+    root, _A, _B = kb
+    rows = run_query(root, property="thermal_conductivity")
+    assert rows
+    rows[0]["conditions"] = "std_dev"
+    out = format_rows(rows, "table")
+    assert "conditions" in out.splitlines()[2]
+    assert "std_dev" in out

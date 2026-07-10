@@ -110,18 +110,20 @@ def format_rows(rows: list[dict], fmt: str = "table") -> str:
     if not rows:
         return "(0 records)"
     lines = [f"{len(rows)} records", ""]
-    header = f"{'anchor':<34} {'sample':<22} {'property':<20} " \
-             f"{'value_raw':<16} {'norm':<12} {'status':<9} flags"
+    # conditions는 컴팩트 출력에도 반드시 싣는다 — 같은 property가 average/std_dev로
+    # 갈려 별도 레코드가 되는 표에서, 이 열이 없으면 std_dev를 별개 측정치로 오인한다.
+    header = f"{'anchor':<34} {'sample':<20} {'property':<18} " \
+             f"{'value_raw':<14} {'norm':<12} {'conditions':<16} {'status':<9} flags"
     lines.append(header)
     lines.append("-" * len(header))
     for r in rows:
         norm = "" if r["value_normalized"] is None else \
             f"{r['value_normalized']:g} {r['unit_normalized'] or ''}".strip()
         lines.append(
-            f"{_anchor_str(r):<34} {(r['sample'] or '')[:22]:<22} "
-            f"{(r['property'] or '')[:20]:<20} {(r['value_raw'] or '')[:16]:<16} "
-            f"{norm[:12]:<12} {(r['status'] or ''):<9} "
-            f"{r['flags'] or ''}")
+            f"{_anchor_str(r):<34} {(r['sample'] or '')[:20]:<20} "
+            f"{(r['property'] or '')[:18]:<18} {(r['value_raw'] or '')[:14]:<14} "
+            f"{norm[:12]:<12} {(r['conditions'] or '')[:16]:<16} "
+            f"{(r['status'] or ''):<9} {r['flags'] or ''}")
     return "\n".join(lines)
 
 

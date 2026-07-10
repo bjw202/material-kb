@@ -100,6 +100,46 @@ def test_ingest_end_to_end(tmp_path, monkeypatch):
     assert result["llm"]["calls"] == 2
 
 
+def test_index_refreshed_after_ingest(tmp_path, monkeypatch):
+    """B-2: 인제스트 직후 질의하면 새 문서가 보인다(낡은 인덱스가 남지 않는다).
+
+    이전엔 인덱스가 "파일 없을 때만" 빌드돼, 기존 인덱스가 있으면 방금 넣은 문서가
+    "0건"으로 조용히 빠졌다.
+    """
+    from engine.query_records import run_query
+
+    corpus = _make_corpus(tmp_path)
+    monkeypatch.setattr(ingest_mod, "REPO_ROOT", tmp_path)
+
+    # 인제스트 전에 (빈) 인덱스를 만들어 둔다 — 낡은 인덱스가 있는 상황 재현.
+    from engine.build_index import build_index, index_path
+    build_index(tmp_path)
+    assert index_path(tmp_path).exists()
+    assert run_query(tmp_path, property="tensile_strength") == []
+
+    gw = LLMGateway(runner=_fake_runner, repo_root=tmp_path)
+    ingest_document(corpus, "demo", gw, model="haiku", year=2025)
+
+    rows = run_query(tmp_path, property="tensile_strength")
+    assert [r["doc_id"] for r in rows] == ["demo", "demo"]
+
+
+def test_reexpand_refreshes_index(tmp_path, monkeypatch):
+    """재전개도 records.yaml을 다시 쓰므로 인덱스를 갱신해야 한다."""
+    from engine.build_index import index_path
+    from engine.query_records import run_query
+
+    corpus = _make_corpus(tmp_path)
+    monkeypatch.setattr(ingest_mod, "REPO_ROOT", tmp_path)
+    gw = LLMGateway(runner=_fake_runner, repo_root=tmp_path)
+    ingest_document(corpus, "demo", gw, model="haiku", year=2025)
+
+    index_path(tmp_path).unlink()
+    ingest_mod.reexpand_document("demo")
+    assert index_path(tmp_path).exists()
+    assert len(run_query(tmp_path, property="tensile_strength")) == 2
+
+
 def test_ingest_dry_run(tmp_path):
     corpus = _make_corpus(tmp_path)
     import engine.ingest as im

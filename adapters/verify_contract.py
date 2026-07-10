@@ -28,7 +28,10 @@ ALLOWED_TYPES = {
 # 이미지 파일이 보장되는 타입 = PICTURE·CHART (doxa_retrieval_guide §2: images/는 이 둘).
 # mock은 TABLE 클립도 만들지만 진짜 doxa엔 없을 수 있어 존재를 강제하지 않는다.
 IMAGE_TYPES = {"PICTURE", "CHART"}          # md에서 ![]로 참조되는 그림
+# 진짜 doxa는 미디어 타입의 level을 항상 null로 준다(27건 전수 확인). 나머지 타입만 int.
+LEVEL_NULLABLE_TYPES = {"PICTURE", "CHART", "TABLE", "HEADER_IMAGE", "FOOTER_IMAGE"}
 SUP_CHARS = set("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿ")
+REVERSED_BRACKET_RE = re.compile(r"\]\s*\d+\s*\[")   # 회전 표 셀 반전 흔적
 PAGEBREAK_RE = re.compile(r"<!--\s*page-break:page-(\d+)\s*-->")
 SPACED_CAPTION_RE = re.compile(r"\b([A-Z](?: [A-Z]){2,})\b")
 BR_TOKEN = "<br />"
@@ -53,6 +56,26 @@ def iter_layout(layout):
     for el in layout:
         yield el
         yield from iter_layout(el.get("children", []))
+
+
+def nested_ids(pages) -> set[tuple[int, int]]:
+    """children으로 중첩된(=top-level이 아닌) 원소의 (page_no, id) 집합.
+
+    TABLE 안의 셀 아이콘 PICTURE가 대표 사례다. 이 중첩 미디어는 top-level과 파일명
+    규칙이 다르고({page}p__{n}.jpeg, 언더스코어2 전역카운터) md 그림참조에도 잡히지
+    않으므로, 이미지 클립·그림참조 검사에서 제외해야 한다.
+    """
+    nested: set[tuple[int, int]] = set()
+
+    def walk(elems, page_no, top):
+        for el in elems:
+            if not top:
+                nested.add((page_no, el.get("id")))
+            walk(el.get("children", []), page_no, top=False)
+
+    for pg in pages:
+        walk(pg.get("layout", []), pg.get("page_no"), top=True)
+    return nested
 
 
 def verify(out_dir: Path) -> Report:
@@ -96,7 +119,9 @@ def verify(out_dir: Path) -> Report:
             r.check(all(k in bb and isinstance(bb[k], (int, float)) for k in ("l", "t", "r", "b")),
                     f"p{i} id={el.get('id')}: bbox l/t/r/b 불완전")
             r.check(isinstance(el.get("content"), str), f"p{i} id={el.get('id')}: content 문자열 아님")
-            r.check(isinstance(el.get("level"), int), f"p{i} id={el.get('id')}: level 정수 아님")
+            lvl = el.get("level")
+            r.check(isinstance(lvl, int) or (lvl is None and el.get("type") in LEVEL_NULLABLE_TYPES),
+                    f"p{i} id={el.get('id')}: level이 정수도 아니고 미디어 null도 아님")
             r.check(isinstance(el.get("children"), list), f"p{i} id={el.get('id')}: children 리스트 아님")
 
     # ── 4. 페이지 수 3중 일치: page-break 주석 = pages = page_image ─
@@ -116,26 +141,34 @@ def verify(out_dir: Path) -> Report:
     md_table_count = md_text.count("<table>")
     r.check(md_table_count == len(json_tables),
             f"md <table> 수({md_table_count}) != json TABLE 원소 수({len(json_tables)})")
-    # 각 json TABLE content(raw html)가 md에 그대로 인라인돼 있어야 함
+    # 각 json TABLE content는 raw html이어야 한다. 진짜 doxa는 </table> 뒤에 공백을
+    # 붙여 오고, 표가 중첩 PICTURE(셀 아이콘)를 품으면 md가 셀 안에 ![]()를 끼워 넣어
+    # json content와 달라진다 — 그 경우 "md에 그대로 인라인" 검사만 면제한다.
     for i, el in json_tables:
-        r.check(el["content"] in md_text,
-                f"p{i} id={el['id']}: TABLE content가 md에 인라인돼 있지 않음")
-        r.check(el["content"].startswith("<table><tbody>") and el["content"].endswith("</table>"),
+        if not el.get("children"):
+            r.check(el["content"] in md_text,
+                    f"p{i} id={el['id']}: TABLE content가 md에 인라인돼 있지 않음")
+        stripped = el["content"].strip()
+        r.check(stripped.startswith("<table><tbody>") and stripped.endswith("</table>"),
                 f"p{i} id={el['id']}: TABLE content가 raw html 형식이 아님")
 
-    # ── 6. PICTURE/CHART 이미지 클립 실존 + 파일명 인코딩 ─────────
-    for i, el in all_elements:
-        if el["type"] in IMAGE_TYPES:
-            fname = f"{i}p_{el['id']}.jpeg"
-            r.check((img_dir / fname).exists(),
-                    f"p{i} id={el['id']} {el['type']}: 이미지 클립 없음 {fname}")
+    # ── 6·7. 이미지 클립·그림참조는 top-level PICTURE/CHART만 대상 ──
+    # 중첩 미디어는 파일명 규칙({page}p__{n}.jpeg)도 참조 방식도 달라 여기서 제외한다.
+    nested = nested_ids(pages)
+    top_figs = [(i, el) for i, el in all_elements
+                if el["type"] in IMAGE_TYPES and (i, el["id"]) not in nested]
 
-    # ── 7. md 그림 참조 ![..](images/..)가 PICTURE/CHART와 1:1 ─────
+    for i, el in top_figs:
+        fname = f"{i}p_{el['id']}.jpeg"
+        r.check((img_dir / fname).exists(),
+                f"p{i} id={el['id']} {el['type']}: 이미지 클립 없음 {fname}")
+
     md_img_refs = re.findall(r"!\[[^\]]*\]\(images/(\d+)p_(\d+)\.jpeg\)", md_text)
     ref_set = {(int(a), int(b)) for a, b in md_img_refs}
-    fig_set = {(i, el["id"]) for i, el in all_elements if el["type"] in IMAGE_TYPES}
+    fig_set = {(i, el["id"]) for i, el in top_figs}
     r.check(ref_set == fig_set,
-            f"md 그림참조 != PICTURE/CHART 원소: md에만={ref_set - fig_set} json에만={fig_set - ref_set}")
+            f"md 그림참조 != top-level PICTURE/CHART 원소: "
+            f"md에만={ref_set - fig_set} json에만={fig_set - ref_set}")
     for a, b in ref_set:
         r.check((img_dir / f"{a}p_{b}.jpeg").exists(),
                 f"md가 참조한 images/{a}p_{b}.jpeg 파일 없음")
@@ -172,6 +205,11 @@ def _verify_corruption(out_dir, doc, md_text, all_elements, log, r: Report):
             f"오염로그 하이픈 불일치: 재계산 {hyphen_md} != 로그 {log.get('hyphen_escaped_md')}")
     r.check(br_md == log.get("br_inserted_md"),
             f"오염로그 br 불일치: 재계산 {br_md} != 로그 {log.get('br_inserted_md')}")
+
+    if "reversed_cells_json" in log:
+        rev_json = sum(len(REVERSED_BRACKET_RE.findall(c)) for _, c in json_content())
+        r.check(rev_json == log["reversed_cells_json"],
+                f"오염로그 반전셀 불일치: 재계산 {rev_json} != 로그 {log['reversed_cells_json']}")
 
     if enabled:
         # 오염 모드: 위첨자 유니코드가 완전히 소실됐어야 함(하류가 진짜 숫자와 구분 못하는 케이스)

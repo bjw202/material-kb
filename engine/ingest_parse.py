@@ -429,24 +429,22 @@ def _validate_corpus(corpus_dir: Path) -> list[str]:
             errors.append(f"페이지수 불일치: pages {n_pages} vs md page-break {n_pb}")
 
     # 표수 일치(json TABLE 재귀 == md <table>).
-    n_json_tables = 0
-    missing_imgs: list[str] = []
-    img_dir = corpus_dir / "markdown" / "images"
-    for page in pages:
-        pno = page["page_no"]
-        for el, _parent in _iter_layout(page.get("layout") or []):
-            etype = el.get("type")
-            if etype == "TABLE":
-                n_json_tables += 1
-            elif etype in _MEDIA_TYPES:
-                fn = f"{pno}p_{el['id']}.jpeg"
-                if not (img_dir / fn).exists():
-                    missing_imgs.append(fn)
+    n_json_tables = sum(
+        1 for page in pages
+        for el, _parent in _iter_layout(page.get("layout") or [])
+        if el.get("type") == "TABLE")
     n_md_tables = len(re.findall(r"<table", md))
     if n_md_tables != n_json_tables:
         errors.append(f"표수 불일치: json TABLE {n_json_tables} vs md <table> {n_md_tables}")
+
+    # 그림 파일 실존: md가 참조한 이미지가 실제로 있는지만 본다.
+    # 파일명 인코딩 규칙({page}p_{id} 대 중첩 미디어의 {page}p__{n})은 doxa 계약 지식이라
+    # adapters/verify_contract 소관이다 — 엔진은 참조-실존 대응만 확인한다.
+    img_dir = corpus_dir / "markdown" / "images"
+    missing_imgs = [ref for ref in re.findall(r"!\[[^\]]*\]\(images/([^)]+)\)", md)
+                    if not (img_dir / ref).exists()]
     if missing_imgs:
-        errors.append(f"PICTURE/CHART 이미지 누락 {len(missing_imgs)}건: {missing_imgs[:5]}")
+        errors.append(f"md가 참조한 이미지 누락 {len(missing_imgs)}건: {missing_imgs[:5]}")
     return errors
 
 

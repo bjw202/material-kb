@@ -118,6 +118,8 @@ dimensions:
         offset: -17.77777777777778
         aliases: ["°F", "degF", "deg F", "F", "℉"]
 
+  # 면적 기준 충격에너지(Charpy 등). 선형 기준(J/m)과는 차원이 다르므로 섞지 않는다 —
+  # 같은 블록에 두면 factor 1.0으로 라벨만 바뀌는 거짓 정규화가 난다(70.66 J/m → 70.66 kJ/m²).
   impact_energy_area:
     canonical_unit: "kJ/m²"
     units:
@@ -127,12 +129,18 @@ dimensions:
       "J/m²":
         factor: 0.001
         aliases: ["J/m²", "J/m2", "J m-2"]
+
+  # 노치 폭 기준 충격에너지(ASTM Izod). 면적 기준과 상호 변환하려면 시편 두께가 필요해
+  # 결정적으로 환산할 수 없다 — 차원을 분리해 정규화를 포기(value_normalized=None)한다.
+  impact_energy_linear:
+    canonical_unit: "J/m"
+    units:
       "J/m":
-        # 노치 폭 기반 표기(단위 다름) — 파싱만 인지, 자동 변환하지 않음.
         factor: 1.0
         aliases: ["J/m", "J m-1"]
       "ft·lb/in":
-        factor: 1.0
+        # 1 ft·lbf/in = 1.35582 J / 0.0254 m
+        factor: 53.3787
         aliases: ["ft·lb/in", "ft-lb/in", "ft lb/in", "ft·lbf/in"]
 
   cte:
