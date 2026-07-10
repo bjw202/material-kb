@@ -12,7 +12,7 @@
 
 ## 회사 작업 가이드 — 순서대로 붙여넣는 프롬프트
 
-> 회사 PC에서 이 레포를 클론한 뒤, **doxa zip 파일들을 `data/doxa_in/` 폴더에 넣고** 아래 프롬프트를 Claude Code에 순서대로 붙여넣으면 됩니다. 프롬프트마다 안전장치(수정 금지 범위·보고 의무)가 이미 들어 있으니 그대로 쓰세요. 한 단계가 끝나고 보고를 확인한 뒤 다음 단계로 넘어가세요.
+> 회사 PC에서 이 레포를 클론한 뒤, **doxa zip 파일들을** `data/doxa_in/` **폴더에 넣고** 아래 프롬프트를 Claude Code에 순서대로 붙여넣으면 됩니다. 프롬프트마다 안전장치(수정 금지 범위·보고 의무)가 이미 들어 있으니 그대로 쓰세요. 한 단계가 끝나고 보고를 확인한 뒤 다음 단계로 넘어가세요.
 
 ### 0단계. 환경 점검 (클론 직후 1회)
 
@@ -101,7 +101,7 @@ data/doxa_in/ 의 나머지 zip들을 배치 인제스트하라. 규칙:
 
 | \# | 가정 (계약 문서 근거) | 의존 코드 (파일:함수) | 진짜 zip 확인 방법 | 어긋나면 고칠 곳 |
 | --- | --- | --- | --- | --- |
-| A-1 | 🟢 해제 시 **래핑 폴더 없이** `output.json`·`markdown/`·`page_image/`가 최상위 (\[HO\] "래핑 폴더 없음, 27건 전수 균일"; \[RG\] §1) | `doxa_zip.py:_find_contract_root`, `unpack` | `unzip -l real.zip | head` — `output.json`이 최상위인지, 앞에 폴더가 붙는지. 붙어도 `_find_contract_root`가 단일 래핑 폴더를 자동 감지·제거 | `doxa_zip._find_contract_root`(다중 중첩·특이 구조면 여기) |
+| A-1 | 🟢 해제 시 **래핑 폴더 없이** `output.json`·`markdown/`·`page_image/`가 최상위 (\[HO\] "래핑 폴더 없음, 27건 전수 균일"; \[RG\] §1) | `doxa_zip.py:_find_contract_root`, `unpack` | \`unzip -l real.zip | head`—`output.json`이 최상위인지, 앞에 폴더가 붙는지. 붙어도 `\_find_contract_root\`가 단일 래핑 폴더를 자동 감지·제거 |
 | A-2 | 🟢 그림 실제 이미지 = `markdown/images/{page}p_{layout_id}.jpeg` (\[HO\]; \[RG\] §1,§3) | `verify_contract.verify` §6·§7; `doxa_zip.unpack` | verify가 PICTURE/CHART마다 파일 실존+파일명 인코딩 검사. 확장자가 `.png`거나 규칙이 다르면 실패 | `doxa_zip`에서 파일명 재매핑 + `verify_contract` 확장자 |
 | A-3 | 🟢 페이지 렌더 = `page_image/page_{N}.jpeg`, N은 1부터 (\[RG\] §1) | `verify_contract.verify` §4 | verify가 page_1..N 실존·개수 검사 | `doxa_zip` 파일명 규칙 |
 | A-4 | 🟡 **이미지는 PICTURE·CHART만** 보장(\[RG\] §2 "images/는 PICTURE·CHART의 실제 이미지"). mock은 TABLE 클립도 만들지만 진짜 doxa엔 없을 수 있음 | `verify_contract.IMAGE_TYPES`(={PICTURE,CHART}만 강제); `mock_doxa`는 TABLE도 클립 | 진짜 zip `images/`에 표 클립이 있는지 확인. **verify는 TABLE 이미지 존재를 강제하지 않으므로 없어도 통과** | 진짜 doxa가 표 이미지를 다른 규칙으로 주면 `verify_contract` IMAGE_TYPES 조정 |
@@ -123,8 +123,8 @@ data/doxa_in/ 의 나머지 zip들을 배치 인제스트하라. 규칙:
 | --- | --- | --- | --- | --- |
 | C-1 | 🟢 `pages[]`={page_no, page_size{width,height}, layout\[\]}; `layout[]`={id, type, bbox{l,t,r,b}, content, level, children\[\]} (\[HO\]; \[RG\] §2) | `verify_contract.verify` §3; `mock_doxa.Element.to_json`, `_bbox_dict` | verify 원소 스키마 검사. **bbox 키가** `x0/y0/x1/y1`**거나 배열이면 실패** | `doxa_zip`에서 bbox 키 정규화 권장(엔진 `ingest_parse._bbox_top`·`expand_records` 앵커가 `l/t/r/b` 가정) |
 | C-2 | 🟢 결정적 앵커는 `(page_no, layout_id)` **뿐**(표 내부 ID 없음) → 저장소는 `p{page}-t{layout_id}` (\[HO\] "표 안에 표 ID가 없어서 결정적 앵커는 (page_no, layout_id) 뿐") | `engine/ingest_parse._match_caption`/table_id; `verify_contract` 파일명 인코딩 §6 | verify가 `{page}p_{id}` 파일명 ↔ 원소 page·id 일치 검사 | `ingest_parse` table_id 규칙(현재 `p{page}-t{id}`) |
-| C-3 | 🟢 관측된 `type` **14종**: TITLE, SECTION_HEADER, TEXT, PICTURE, CAPTION, TABLE, CHART, HEADER_IMAGE, PAGE_HEADER, PAGE_FOOTER, FOOTNOTE, PAGENUMBER, FORMULA_NUMBER, FOOTER_IMAGE (\[HO\] "관측된 type 14종" — 권위 목록. \[RG\] §2는 12종으로 HEADER_IMAGE만 언급하고 FORMULA_NUMBER·FOOTER_IMAGE 누락 → **\[HO\] 우선**) | `verify_contract.ALLOWED_TYPES`(14종 전부 흡수 완료); `mock_doxa.classify`(일부만 생성) | `jq -r '.. | .type? // empty' output.json | sort -u` (children 포함). **미지 type이 나오면 verify 실패** | `verify_contract.ALLOWED_TYPES` 추가(어댑터). **엔진 침범 아님**: `ingest_parse`는 미지 type을 generic으로 흘려보내 크래시 없음; HEADER_IMAGE/FOOTER_IMAGE는 content 빈 문자열이라 무해, FORMULA_NUMBER("(1)")는 텍스트로 무해. 다만 이 둘을 `ingest_parse` 미디어/노이즈로 스킵하면 더 깔끔(비필수 개선) |
-| C-4 | 🟡 **children 재귀** — **\[HO\]: 27건 중 7건에 중첩 원소 실존, 재귀 순회 필수(안 하면 표·텍스트 누락)** / **\[RG\] §2: children은 항상 비어있음** ⚠️ **두 문서 상충** | `verify_contract.iter_layout`(재귀 카운트); `engine/ingest_parse._iter_layout`(재귀); `mock_doxa.nest_children`(짝수 페이지 중첩 재현) | `jq '[.. | .children? // empty | select(length>0)] | length' output.json` 을 여러 zip에 돌려 **중첩이 실존하는 편수** 확인. \[HO\]대로 7/27이면 재귀 필수 | 어느 쪽이든 안전: `ingest_parse._iter_layout`는 이미 재귀. verify도 재귀로 표 카운트. **\[HO\] 우선**해 재귀 유지 |
+| C-3 | 🟢 관측된 `type` **14종**: TITLE, SECTION_HEADER, TEXT, PICTURE, CAPTION, TABLE, CHART, HEADER_IMAGE, PAGE_HEADER, PAGE_FOOTER, FOOTNOTE, PAGENUMBER, FORMULA_NUMBER, FOOTER_IMAGE (\[HO\] "관측된 type 14종" — 권위 목록. \[RG\] §2는 12종으로 HEADER_IMAGE만 언급하고 FORMULA_NUMBER·FOOTER_IMAGE 누락 → **\[HO\] 우선**) | `verify_contract.ALLOWED_TYPES`(14종 전부 흡수 완료); `mock_doxa.classify`(일부만 생성) | \`jq -r '.. | .type? // empty' output.json |
+| C-4 | 🟡 **children 재귀** — **\[HO\]: 27건 중 7건에 중첩 원소 실존, 재귀 순회 필수(안 하면 표·텍스트 누락)** / **\[RG\] §2: children은 항상 비어있음** ⚠️ **두 문서 상충** | `verify_contract.iter_layout`(재귀 카운트); `engine/ingest_parse._iter_layout`(재귀); `mock_doxa.nest_children`(짝수 페이지 중첩 재현) | \`jq '\[.. | .children? // empty |
 | C-5 | 🟢 PICTURE/CHART는 `content` **빈 문자열**, 실이미지는 A-2 (\[HO\]; \[RG\] §2) | `mock_doxa.build_json`; `verify_contract` §7 | verify가 그림참조↔원소 1:1. 진짜 PICTURE content에 alt가 들었어도 엔진 무시 | 무해(엔진은 미디어 content 안 읽음) |
 
 ---
@@ -170,7 +170,7 @@ md는 **표시용 파생물**이고 엔진 소스는 output.json이다(\[HO\] "o
 | \# | 항목 (계약 문서 근거) | 왜 mock/집에 없나 | 회사에서 할 일 | 관련 위치 |
 | --- | --- | --- | --- | --- |
 | G-1 | 🔴 **OCR 깨진 스캔본**: 1992년 논문 1건, OCR 심하게 깨짐 — `"±"→"-+"`, `"μm"→"tzm"`, `"10¹⁰ Ω cm"→"101~ ~ cm"`. **output.json 자체를 못 믿고 page_image가 유일 근거** (\[HO\] "스캔본은 전혀 다른 리스크") | mock은 born-digital 전제(pymupdf 텍스트 레이어) | 스캔본을 배치에서 **제외**하고 별도 경로 보류. 필요 시 `needs_image_review`로 검수 유도(값 지어내지 않음) | `config/doc_types/paper.yaml` 리스크 플래그; 하류 `check_records` |
-| G-2 | 🔴 **특허요약 zip 구조 다름**: 1페이지에 **TITLE 없음**(TITLE이 문서 뒤 특허마다 하나씩), 분할은 섹션헤더가 아니라 **특허번호 정규식** `(?:US|EP|KR|JP|CN)\d{6,}` 기준(특허 1건=1청크) (\[HO\] "특허요약 zip은 구조가 다르다"; \[RG\] §4-2) | 배치 제외 대상이었음 | `patent_digest.yaml` 스텁 활성화 + 특허번호 정규식 분할 구현 | `config/doc_types/patent_digest.yaml`(현재 스텁) |
+| G-2 | 🔴 **특허요약 zip 구조 다름**: 1페이지에 **TITLE 없음**(TITLE이 문서 뒤 특허마다 하나씩), 분할은 섹션헤더가 아니라 **특허번호 정규식** \`(?:US | EP | KR | JP |
 | G-3 | 🔴 **사내 specsheet 외부 전송 정책**: grade 분리·test_standard 필수·단위 리스크. **사내 문서를 외부 Anthropic API로 보낼 수 있는지 회사 정책 확인 필수** | 집엔 공개 논문만 있음 | 정책 확인. `engine/llm_gateway.py`**가 외부 API로 텍스트를 보내는 유일 지점** — 정책상 불가하면 이 파일 하나만 사내 엔드포인트로 교체 | `config/doc_types/specsheet.yaml`; `engine/llm_gateway.py` |
 | G-4 | 🟢 `adapters/doxa_zip.py` **= 진짜 doxa와 엔진의 유일 접합부** (이번에 작성 완료) | — | 진짜 zip 1편으로 A-1 래핑 폴더 감지·정규화가 실제로 되는지 확인(집 테스트는 mock 산출물 왕복 `tests/test_doxa_zip.py`로 대체) | `adapters/doxa_zip.py` |
 | G-5 | 🟡 **중복 문서**: 동일 논문이 파일명만 다르게 여러 zip으로 옴(확인된 3건 등) (\[RG\] §6) | 파일명 태그는 doxa 메타 아님 | 제목 유사 zip은 첫 페이지 대조로 중복 판정, 카드 `duplicates`에 기록해 중복 카운트/인용 방지 | 카드 생성(`engine/make_card.py`) |
