@@ -3,6 +3,8 @@ kb/index/
 
 # mock-doxa 스테이징 출력 — PDF에서 재생성 가능
 data/doxa_out/
+# pdf_direct 스테이징 출력 — PDF에서 재생성 가능 + 논문 전문 재구성물(저작권)
+data/staging/
 # 회사에서 받은 진짜 doxa zip 투입함 — 원문이므로 내용물 커밋 금지 (폴더는 유지)
 data/doxa_in/*
 !data/doxa_in/.gitkeep
