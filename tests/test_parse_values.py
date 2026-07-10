@@ -136,17 +136,17 @@ def test_text_cell_not_parseable():
 
 
 # ── 오염 후보 (range 기반) ─────────────────────────────────────────────
-def test_doxa_candidate_bare_10_out_of_range():
+def test_superscript_loss_candidate_bare_10_out_of_range():
     # thermal_conductivity range_hint 상한 100 → "104"는 밖 → 후보 플래그.
     pv = parse_value("104", property_id="thermal_conductivity", unit="W/m·K")
     assert pv.value == 104.0
-    assert "doxa_corrupted_candidate" in pv.flags
+    assert "superscript_loss_candidate" in pv.flags
 
 
 def test_no_candidate_when_in_range():
     # tensile_strength range 상한 8000 → "104 MPa"는 정상 → 플래그 없음.
     pv = parse_value("104", property_id="tensile_strength", unit="MPa")
-    assert "doxa_corrupted_candidate" not in pv.flags
+    assert "superscript_loss_candidate" not in pv.flags
 
 
 def test_no_candidate_without_property():

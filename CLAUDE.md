@@ -1,6 +1,6 @@
 # material-llm-wiki — 폴리머 연구 지식베이스
 
-논문·specsheet를 doxa 파싱 산출물로 받아 **출처 앵커가 달린 물성 레코드 + 재료 레지스트리 + 문서 카드**로 구조화하고, 에이전트형 검색으로 질의하는 개인 연구 지식베이스. 설계 기준은 `ARCHITECTURE.md`(불변 원칙: 결정적-우선·LLM 좁게, 토큰 경제 1급, git=원본, 엔진 도메인무관+`config/`).
+논문·specsheet PDF를 직접 인제스트해 **출처 앵커가 달린 물성 레코드 + 재료 레지스트리 + 문서 카드**로 구조화하고, 에이전트형 검색으로 질의하는 개인 연구 지식베이스. 설계 기준은 `ARCHITECTURE.md`(불변 원칙: 결정적-우선·LLM 좁게, 토큰 경제 1급, git=원본, 엔진 도메인무관+`config/`).
 
 ## 세션 시작
 
@@ -29,7 +29,7 @@ engine/·adapters/·config/를 수정하는 작업은 **착수 전에 `TROUBLESH
 
 ## 저장소 규칙
 
-- `corpus/{doc_id}/`는 인제스트 후 불변. 재인제스트는 폴더 삭제 후.
+- `corpus/{doc_id}/`는 인제스트 후 불변. 재인제스트는 폴더 삭제 후. `corpus/`·`kb/docs/`는 gitignore 대상이므로 재인제스트 전 백업 권장.
 - `config/materials.yaml`은 append-and-confirm 단조 성장 — 파괴적 재빌드·병렬 쓰기 금지. 델타는 문서 로컬(`registry_delta.yaml`)에 쌓고 검수 확정 때 `engine.merge_registry`로 직렬 병합.
 - `kb/index/`는 파생물 — 의심되면 지우고 `engine.build_index` 재실행.
 - `value_raw`는 원문 불변(한 글자도 수정 금지). 수정이 필요하면 검수에서 레코드 필드로.

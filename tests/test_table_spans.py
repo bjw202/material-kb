@@ -1,6 +1,7 @@
 """parse_table_html 병합 헤더(colspan/rowspan) 직사각형화 — 합성 픽스처.
 
-실물 doxa 표엔 span이 없어 이 케이스는 합성 HTML로만 검증된다(진짜 doxa엔 있을 수 있음).
+pdf_direct가 만드는 표엔 span이 없어(doxa 시절 실물 표에서도 마찬가지였음) 이 케이스는
+합성 HTML로만 검증된다(span 있는 표를 주는 다른 파서 산출물엔 있을 수 있음).
 직사각형화된 grid의 각 셀 인덱스가 시각적 위치와 일치하고, 원 span이 spans로 기록되는지 확인.
 """
 

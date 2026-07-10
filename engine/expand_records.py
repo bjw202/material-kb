@@ -39,9 +39,9 @@ _CITATION_RE = re.compile(
     r"|[A-Z][\w\-']+\s*[\(\[]\d{4}[\)\]]"
     r")\s*[.,]?\s*$")
 
-# 회전(landscape) 표에서 doxa가 셀 텍스트를 문자 단위로 반전시키는 오염이 있다
-# ("[58]"→"]85["). bbox에 회전 플래그가 없어 json만으론 감지할 수 없고, <br/>가 섞인
-# 셀은 단순 역순 복구도 맞지 않는다. 그래서 값을 고치지 않고 검수로 보낸다.
+# 회전(landscape) 표에서 셀 텍스트가 문자 단위로 반전되는 오염이 PDF 파서 산출물에서
+# 관찰된다("[58]"→"]85["). bbox에 회전 플래그가 없어 json만으론 감지할 수 없고, <br/>가
+# 섞인 셀은 단순 역순 복구도 맞지 않는다. 그래서 값을 고치지 않고 검수로 보낸다.
 # 닫는 대괄호가 여는 대괄호보다 먼저 오는 패턴은 정상 표 텍스트에 나오지 않는다.
 _REVERSED_BRACKET_RE = re.compile(r"\]\s*\d+\s*\[")
 
@@ -190,7 +190,7 @@ def _make_record(doc_id: str, table_id: str, page: int, row: int, col: int,
                  extra_flags: list[str] | None = None) -> dict | None:
     """셀 하나 → 레코드. 결측/비수치는 None 반환(레코드 만들지 않음)."""
     property_id = resolve_property_id(property_name) if property_name else None
-    # property·unit을 넘겨 범위 기반 위첨자 소실(doxa_corrupted_candidate) 판정 활성화.
+    # property·unit을 넘겨 범위 기반 위첨자 소실(superscript_loss_candidate) 판정 활성화.
     pv = parse_value(value_raw, property_id=property_id, unit=unit_str)
     if not pv.parse_ok:
         return None

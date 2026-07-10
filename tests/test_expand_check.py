@@ -36,7 +36,8 @@ TABLE = {
 }
 
 
-# 회전(landscape) 표: doxa가 셀 텍스트를 문자 단위로 반전시킨다(회사 검증 A-5).
+# 회전(landscape) 표: 셀 텍스트가 문자 단위로 반전되는 경우가 있다(doxa 시절 회사 검증 A-5에서
+# 관측 — 회전 페이지 텍스트 추출은 파서 무관의 실패 모드라 가드는 그대로 존치).
 # "Reference"→"ecnerefeR", "[58]"→"]85[". 값 자체는 복구하지 않고 검수로 보낸다.
 REVERSED_TABLE = {
     "table_id": "p9-t3",
@@ -235,13 +236,13 @@ def test_superscript_recovered_out_of_range_human():
 
 
 def test_bare_number_candidate_human():
-    # 마커 없는 "104" W/m·K: 복구/폐기 없이 value 보존 + doxa_corrupted_candidate → 검수.
+    # 마커 없는 "104" W/m·K: 복구/폐기 없이 value 보존 + superscript_loss_candidate → 검수.
     reg = MaterialRegistry()
     table = _one_cell_table("thermal_conductivity", "W/m·K", "104")
     result = expand_document([table], reg)
     rec = result.records[0]
     assert rec["value"] == 104.0
-    assert "doxa_corrupted_candidate" in rec["flags"]
+    assert "superscript_loss_candidate" in rec["flags"]
     summary = check_and_classify(result.records, [table], reg)
     assert summary["needs_human_review"] == 1 and summary["auto_confirmed"] == 0
 

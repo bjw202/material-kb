@@ -1,12 +1,12 @@
-"""doxa 계약 자가검증 — 산출 디렉토리가 계약을 지키는지 결정적으로 확인한다.
+"""corpus 계약(v1) 자가검증 — 산출 디렉토리가 계약을 지키는지 결정적으로 확인한다.
 
-mock_doxa.py와 진짜 doxa_zip.py 모두의 산출물에 같은 검사를 적용할 수 있다.
+계약 스키마는 doxa에서 유래했다(현재 유일 어댑터인 adapters/pdf_direct.py의 산출물을 검사한다).
 엔진은 corpus/{doc_id}/ 구조만 보므로, 이 검사가 통과하면 하류가 가정하는 불변식이 선다.
 
 전건 통과 시 exit 0, 하나라도 실패 시 exit 1(실패 목록 출력).
 
 CLI:
-    uv run python adapters/verify_contract.py data/doxa_out/<name>/
+    uv run python adapters/verify_contract.py data/staging/<name>/
 """
 
 from __future__ import annotations
@@ -17,18 +17,18 @@ import re
 import sys
 from pathlib import Path
 
-# handoff.md §doxa 파싱구조: 27건 전수 스캔에서 관측된 layout type 14종(권위 목록).
-# mock은 이 중 일부만 생성하지만, 진짜 doxa zip이 나머지를 담아 와도 통과해야 하므로
-# 허용 집합은 14종 전부를 담는다.
+# handoff.md §doxa 파싱구조(doxa 시절 27건 전수 스캔에서 관측된 layout type 14종, 권위 목록)에서
+# 유래한 허용 집합. pdf_direct는 이 중 일부만 생성하지만, 계약은 14종 전부를 담을 수 있다고
+# 정의하므로 허용 집합은 14종 전부를 유지한다.
 ALLOWED_TYPES = {
     "TITLE", "SECTION_HEADER", "TEXT", "PICTURE", "CAPTION", "TABLE", "CHART",
     "HEADER_IMAGE", "PAGE_HEADER", "PAGE_FOOTER", "FOOTNOTE", "PAGENUMBER",
     "FORMULA_NUMBER", "FOOTER_IMAGE",
 }
-# 이미지 파일이 보장되는 타입 = PICTURE·CHART (doxa_retrieval_guide §2: images/는 이 둘).
-# mock은 TABLE 클립도 만들지만 진짜 doxa엔 없을 수 있어 존재를 강제하지 않는다.
+# 이미지 파일이 보장되는 타입 = PICTURE·CHART (계약 정의 유래: doxa_retrieval_guide §2 "images/는 이 둘").
+# pdf_direct는 TABLE 클립도 만들지만 계약상 TABLE 이미지 존재는 강제하지 않는다.
 IMAGE_TYPES = {"PICTURE", "CHART"}          # md에서 ![]로 참조되는 그림
-# 진짜 doxa는 미디어 타입의 level을 항상 null로 준다(27건 전수 확인). 나머지 타입만 int.
+# 계약상 미디어 타입의 level은 항상 null이다(doxa 시절 27건 전수 확인에서 유래). 나머지 타입만 int.
 LEVEL_NULLABLE_TYPES = {"PICTURE", "CHART", "TABLE", "HEADER_IMAGE", "FOOTER_IMAGE"}
 SUP_CHARS = set("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ⁿ")
 REVERSED_BRACKET_RE = re.compile(r"\]\s*\d+\s*\[")   # 회전 표 셀 반전 흔적
@@ -98,7 +98,7 @@ def verify(out_dir: Path) -> Report:
     r.check(isinstance(doc.get("name"), str), "output.json: name이 문자열이 아님")
     r.check(isinstance(doc.get("pages"), list) and doc["pages"], "output.json: pages 비었거나 리스트 아님")
     for key in ("errors", "groups", "texts", "pictures", "tables"):
-        r.check(doc.get(key) == [], f"output.json: {key}는 빈 배열이어야 함(진짜 doxa 미사용)")
+        r.check(doc.get(key) == [], f"output.json: {key}는 빈 배열이어야 함(계약상 항상 비어 있음)")
 
     pages = doc["pages"]
     n_pages = len(pages)
@@ -141,9 +141,9 @@ def verify(out_dir: Path) -> Report:
     md_table_count = md_text.count("<table>")
     r.check(md_table_count == len(json_tables),
             f"md <table> 수({md_table_count}) != json TABLE 원소 수({len(json_tables)})")
-    # 각 json TABLE content는 raw html이어야 한다. 진짜 doxa는 </table> 뒤에 공백을
-    # 붙여 오고, 표가 중첩 PICTURE(셀 아이콘)를 품으면 md가 셀 안에 ![]()를 끼워 넣어
-    # json content와 달라진다 — 그 경우 "md에 그대로 인라인" 검사만 면제한다.
+    # 각 json TABLE content는 raw html이어야 한다. 산출물에 따라 </table> 뒤에 공백이
+    # 붙거나, 표가 중첩 PICTURE(셀 아이콘)를 품으면 md가 셀 안에 ![]()를 끼워 넣어
+    # json content와 달라질 수 있다 — 그 경우 "md에 그대로 인라인" 검사만 면제한다.
     for i, el in json_tables:
         if not el.get("children"):
             r.check(el["content"] in md_text,
@@ -230,7 +230,7 @@ def _verify_corruption(out_dir, doc, md_text, all_elements, log, r: Report):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="doxa 계약 자가검증")
+    ap = argparse.ArgumentParser(description="corpus 계약(v1) 자가검증")
     ap.add_argument("out_dir", type=Path)
     args = ap.parse_args()
 

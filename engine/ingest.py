@@ -204,7 +204,7 @@ def main() -> int:
     grp.add_argument("--corpus", type=Path,
                      help="이미 등록된 corpus/{doc_id}/ 경로(재파싱)")
     grp.add_argument("--src", type=Path,
-                     help="스테이징 dir 또는 doxa zip → corpus/{doc_id}/ 승격 후 인제스트")
+                     help="스테이징 dir → corpus/{doc_id}/ 승격 후 인제스트")
     grp.add_argument("--reexpand", action="store_true",
                      help="저장된 mapping으로 expand·check만 재실행(LLM 재호출 없음)")
     ap.add_argument("--doc-id", required=True)

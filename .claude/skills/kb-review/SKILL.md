@@ -16,11 +16,11 @@ description: 인제스트된 문서의 검수 대기 항목을 사람과 대화�
 3. **파생 레코드**: 그 표의 검수 대상 레코드를 열 단위로 요약(sample·property·unit·value_raw·conditions·secondary·flags).
 
 셋을 나란히 제시하고, 대기열에 기록된 **검수 사유(플래그)별로 짚는다**:
-- `doxa_corrupted_candidate` / `superscript_recovered`: 이미지의 실제 지수 표기와 value 대조 — 다르면 그 자리에서 수정.
+- `superscript_loss_candidate` / `superscript_recovered`: 이미지의 실제 지수 표기와 value 대조 — 다르면 그 자리에서 수정.
 - `mapping_low_confidence` / 전치 표: 컬럼 방향·단위 배정이 이미지와 맞는지.
 - `new_canonical_id`(레지스트리 델타): canonical ID·synonyms·class가 적절한지.
 - `secondary_ambiguous`: 표의 Ref. 열·각주로 문헌 인용값 여부 판정.
-- 각주(doxa엔 전용 타입 없음): 이미지에서 각주 유무를 직접 확인해 conditions 전파 누락 검사.
+- 각주(corpus 계약에 전용 타입 없음, doxa에서 유래한 스키마 특성): 이미지에서 각주 유무를 직접 확인해 conditions 전파 누락 검사.
 - `property_extra`: 자유 문자열 물성명이 적절한지, 반복 등장하면 properties.yaml 등록 후보로 메모.
 
 사용자 "ok" 또는 수정 지시를 받는다.
