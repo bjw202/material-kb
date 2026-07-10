@@ -289,3 +289,102 @@ def test_property_extra_forces_human():
     assert result.records[0]["property_extra"] is True
     summary = check_and_classify(result.records, [table], reg)
     assert summary["needs_human_review"] == 1 and summary["auto_confirmed"] == 0
+
+
+# ── 리뷰논문 문헌 비교표: ref 열 기반 secondary 판정 (이슈 #1 C) ──────
+# 타 논문 인용값을 primary로 두면 출처 오귀속이 된다(앵커를 따라가도 표에 그 숫자가 있어
+# 결정적 검증에 안 걸린다). 반대 방향 오류는 --include-secondary로 복구되므로, 규칙은
+# 보수적으로 기울되 자기 논문 행("This work")은 반드시 primary로 남긴다.
+LITERATURE_TABLE = {
+    "table_id": "p3-t2",
+    "doc_id": "review",
+    "page": 3,
+    "caption": "Table 2. Thermal conductivity of polymer composites.",
+    "html_raw": (
+        "<table><tbody>"
+        "<tr><td>Material</td><td>Thermal conductivity</td><td>Ref.</td></tr>"
+        "<tr><td>PP + 10 wt% GNP</td><td>1.5</td><td>[58]</td></tr>"
+        "<tr><td>epoxy + 30 wt% BN</td><td>2.1</td><td>Smith et al.</td></tr>"
+        "<tr><td>PP + 20 wt% CF</td><td>3.0</td><td></td></tr>"
+        "<tr><td>This work</td><td>3.2</td><td></td></tr>"
+        "</tbody></table>"),
+    "grid": [
+        ["Material", "Thermal conductivity", "Ref."],
+        ["PP + 10 wt% GNP", "1.5", "[58]"],
+        ["epoxy + 30 wt% BN", "2.1", "Smith et al."],
+        ["PP + 20 wt% CF", "3.0", ""],
+        ["This work", "3.2", ""],
+    ],
+    "mapping": {
+        "table_id": "p3-t2",
+        "orientation": "properties_in_columns",
+        "header_row": 0,
+        "label_col": 0,
+        "columns": [
+            {"index": 0, "role": "sample_label"},
+            {"index": 1, "role": "property", "property": "thermal_conductivity",
+             "unit": "W/(m*K)"},
+            {"index": 2, "role": "other"},
+        ],
+        "confidence": "high",
+    },
+}
+
+
+def _by_sample(records):
+    return {r["sample"]: r for r in records}
+
+
+def test_ref_column_marks_cited_rows_secondary():
+    recs = _by_sample(expand_document([LITERATURE_TABLE], MaterialRegistry()).records)
+    for sample in ("PP + 10 wt% GNP", "epoxy + 30 wt% BN"):
+        assert recs[sample]["secondary"] is True, sample
+        assert "secondary_by_ref_column" in recs[sample]["flags"]
+
+
+def test_this_work_row_stays_primary():
+    recs = _by_sample(expand_document([LITERATURE_TABLE], MaterialRegistry()).records)
+    this = recs["This work"]
+    assert this["secondary"] is False
+    assert "secondary_ambiguous" not in this["flags"]
+
+
+def test_empty_ref_cell_is_primary_but_flagged_for_review():
+    """빈 ref 셀은 값을 잃지 않도록 primary로 두되 자동확정을 막는다."""
+    recs = _by_sample(expand_document([LITERATURE_TABLE], MaterialRegistry()).records)
+    amb = recs["PP + 20 wt% CF"]
+    assert amb["secondary"] is False
+    assert "secondary_ambiguous" in amb["flags"]
+
+
+def test_secondary_ambiguous_blocks_auto_confirm():
+    """review_policy의 no_flags에 걸려 human 검수로 간다."""
+    from engine.check_records import check_and_classify
+    reg = MaterialRegistry()
+    result = expand_document([LITERATURE_TABLE], reg)
+    check_and_classify(result.records, [LITERATURE_TABLE], reg, set())
+    amb = _by_sample(result.records)["PP + 20 wt% CF"]
+    assert amb["review_tier"] == "human"
+
+
+def test_ref_column_not_expanded_as_property():
+    """ref 열 자체는 레코드를 만들지 않는다(role=other)."""
+    recs = expand_document([LITERATURE_TABLE], MaterialRegistry()).records
+    assert all(r["source"]["col"] == 1 for r in recs)
+
+
+def test_normal_table_has_no_ref_flags():
+    """ref 열이 없는 표는 이 규칙의 영향을 전혀 받지 않는다(과탐지 억제)."""
+    for r in expand_document([TABLE], MaterialRegistry()).records:
+        assert "secondary_by_ref_column" not in r["flags"]
+        assert "secondary_ambiguous" not in r["flags"]
+        assert r["secondary"] is False
+
+
+def test_llm_secondary_rows_still_honored():
+    """결정적 규칙과 LLM secondary_rows는 합집합 — 어느 쪽이 잡아도 secondary."""
+    import copy
+    t = copy.deepcopy(LITERATURE_TABLE)
+    t["mapping"]["secondary_rows"] = [4]        # LLM이 This work 행을 secondary로 봤다면
+    recs = _by_sample(expand_document([t], MaterialRegistry()).records)
+    assert recs["This work"]["secondary"] is True

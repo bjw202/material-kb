@@ -21,6 +21,24 @@ _FRACTION_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(wt|vol)\.?\s*%", re.IGNORECASE)
 _LABEL_SPLIT_RE = re.compile(r"[/+,、]| and ", re.IGNORECASE)
 # 등급/그레이드 코드(재료 아님): 대문자+숫자 (M5, C20)
 _GRADE_CODE_RE = re.compile(r"^[A-Za-z]{1,3}\d{1,3}$")
+# 리뷰논문의 문헌 비교표는 "Ref." 열로 타 논문 값을 인용한다. 이 값을 1차 측정값으로
+# 두면 출처 오귀속이 된다 — 앵커를 따라가도 표에 그 숫자가 있어 결정적 검증에 걸리지 않는다.
+# 반대 방향 오류(1차값을 secondary로)는 --include-secondary로 복구되므로 보수적으로 본다.
+_REF_HEADER_RE = re.compile(r"^\s*(refs?\.?|references?|ref\.?\s*no\.?)\s*$", re.IGNORECASE)
+# 자기 논문 행: 비교표에서 ref를 비워두거나 "This work"로 적는다 — 반드시 primary로 남긴다.
+_THIS_WORK_RE = re.compile(
+    r"\b(this|present|current|our)\s+(work|study|paper|research)\b|본\s*연구|현\s*연구",
+    re.IGNORECASE)
+# ref 셀의 인용 표기: [58] · [12,13] · [12-15] · 58 · Smith et al. · Kim (2019)
+# 맨숫자도 인용으로 본다 — ref 열의 숫자는 측정값일 수 없다.
+_CITATION_RE = re.compile(
+    r"^\s*(?:refs?\.?\s*)?(?:"
+    r"\[\s*\d+(?:\s*[-–,]\s*\d+)*\s*\]"
+    r"|\d{1,3}"
+    r"|[A-Z][\w\-']+\s+(?:et\s+al\.?|and\s+[A-Z][\w\-']+)(?:\s*[\(\[]?\d{4}[\)\]]?)?"
+    r"|[A-Z][\w\-']+\s*[\(\[]\d{4}[\)\]]"
+    r")\s*[.,]?\s*$")
+
 # 회전(landscape) 표에서 doxa가 셀 텍스트를 문자 단위로 반전시키는 오염이 있다
 # ("[58]"→"]85["). bbox에 회전 플래그가 없어 json만으론 감지할 수 없고, <br/>가 섞인
 # 셀은 단순 역순 복구도 맞지 않는다. 그래서 값을 고치지 않고 검수로 보낸다.
@@ -52,6 +70,35 @@ def _detect_unit_rows(grid: list[list[str]], columns: dict,
             for i, v in unit_like:
                 col_units.setdefault(i, v)
     return unit_rows, col_units
+
+
+def _find_ref_column(grid: list[list[str]], header_row: int,
+                     columns: dict) -> int | None:
+    """헤더행에서 'Ref.'류 열의 인덱스를 찾는다. 없으면 None(규칙 미적용).
+
+    property 역할이 배정된 열은 후보에서 뺀다 — 물성 열을 ref로 오인하면 안 된다.
+    """
+    if header_row >= len(grid):
+        return None
+    for i, cell in enumerate(grid[header_row]):
+        if columns.get(i, {}).get("role") == "property":
+            continue
+        if _REF_HEADER_RE.match(cell or ""):
+            return i
+    return None
+
+
+def _ref_verdict(row: list[str], ref_col: int, sample: str) -> str:
+    """행 하나의 출처 판정: 'secondary' | 'primary' | 'ambiguous'."""
+    cell = (row[ref_col] if ref_col < len(row) else "").strip()
+    if _THIS_WORK_RE.search(cell) or _THIS_WORK_RE.search(sample or ""):
+        return "primary"
+    if not cell:
+        # 자기 논문 행이 ref를 비워두는 관행이 있어 값을 버리지 않는다. 다만 자동확정은 막는다.
+        return "ambiguous"
+    if _CITATION_RE.match(cell):
+        return "secondary"
+    return "ambiguous"   # 읽을 수 없는 ref 표기 — 지어내지 말고 검수로
 
 
 @dataclass
@@ -139,7 +186,8 @@ def _make_record(doc_id: str, table_id: str, page: int, row: int, col: int,
                  sample: str, value_raw: str, property_name: str | None,
                  unit_str: str | None, condition: str | None,
                  secondary: bool, registry: MaterialRegistry,
-                 unmatched_acc: list[str]) -> dict | None:
+                 unmatched_acc: list[str],
+                 extra_flags: list[str] | None = None) -> dict | None:
     """셀 하나 → 레코드. 결측/비수치는 None 반환(레코드 만들지 않음)."""
     property_id = resolve_property_id(property_name) if property_name else None
     # property·unit을 넘겨 범위 기반 위첨자 소실(doxa_corrupted_candidate) 판정 활성화.
@@ -150,7 +198,7 @@ def _make_record(doc_id: str, table_id: str, page: int, row: int, col: int,
     for u in unmatched:
         if u not in unmatched_acc:
             unmatched_acc.append(u)
-    row_flags: list[str] = []
+    row_flags: list[str] = list(extra_flags or [])
     if unmatched:
         # 샘플에 미매칭 재료가 섞이면 자동확정 불가(§6 new_canonical_id).
         row_flags.append("new_material_candidate")
@@ -205,10 +253,17 @@ def expand_table(table: dict, registry: MaterialRegistry,
         # 단위 헤더행 탐지: 데이터 셀 과반이 단위 표기면 그 행은 전개하지 않고
         # 단위를 열로 전파(열머리 단위가 비어 있을 때). "g/cm3" 허수 레코드 방지.
         unit_rows, col_units = _detect_unit_rows(grid, columns, header_row)
+        # 문헌 비교표의 "Ref." 열. 없으면 규칙 미적용(모든 행 primary — 기존 동작).
+        ref_col = _find_ref_column(grid, header_row, columns)
         for r_idx, row in enumerate(grid):
             if r_idx == header_row or r_idx in unit_rows:
                 continue
             sample = row[label_col] if label_col < len(row) else ""
+            verdict = _ref_verdict(row, ref_col, sample) if ref_col is not None else None
+            # LLM의 secondary_rows와 결정적 판정은 합집합 — 어느 쪽이 잡아도 secondary.
+            is_secondary = r_idx in secondary_rows or verdict == "secondary"
+            ref_flags = {"secondary": ["secondary_by_ref_column"],
+                         "ambiguous": ["secondary_ambiguous"]}.get(verdict, [])
             for c_idx, cell in enumerate(row):
                 col = columns.get(c_idx)
                 if not col or col["role"] != "property":
@@ -217,7 +272,7 @@ def expand_table(table: dict, registry: MaterialRegistry,
                 rec = _make_record(
                     doc_id, table_id, page, r_idx, c_idx, sample, cell,
                     col.get("property"), unit, col.get("condition"),
-                    r_idx in secondary_rows, registry, unmatched_acc)
+                    is_secondary, registry, unmatched_acc, extra_flags=ref_flags)
                 if rec:
                     records.append(rec)
 
