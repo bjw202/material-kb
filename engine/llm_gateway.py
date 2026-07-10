@@ -29,6 +29,12 @@ DOMAIN_CONTEXT_PATH = REPO_ROOT / "config" / "domain_context.md"
 DEFAULT_MAX_CALLS_PER_DOC = 8          # 3종 + 재시도 여유 5
 DEFAULT_MAX_PROMPT_CHARS = 105_000     # ~30k 토큰 상당 (문자수/3.5 기준)
 DEFAULT_MAX_BATCH_COST_USD = 10.0      # 배치 누적 비용 상한
+# claude -p 멀티턴 캐시 부풀림 억제(§2 실수7) — 태스크별 차등 (2026-07-10 재인제스트 실측):
+# 응답 크기가 작고 예측 가능한 태스크는 1턴 강제로 입력 토큰 대폭 절감(map_tables 331k→48k,
+# make_card 94k→47k, 재시도 0). normalize_materials는 응답이 미매칭 재료 수에 비례해
+# 1턴 완결 실패가 재현됨 — 제한하지 않는다. 미등록 태스크 기본값 = None(제한 없음, 안전측).
+TASK_MAX_TURNS: dict[str, int] = {"map_tables": 1, "make_card": 1}
+DEFAULT_MAX_TURNS: Optional[int] = None  # 생성자 전역 강제용. None이면 태스크별 표를 따른다
 CHARS_PER_TOKEN = 3.5                  # 입력 토큰 추정 계수
 # 호출당 고정 시스템 오버헤드(캐시 입력) — 2026-07-07 실측 ~25k. dry-run 추정에 합산.
 PER_CALL_OVERHEAD_TOKENS = 25_000
@@ -122,6 +128,7 @@ class LLMGateway:
         max_batch_cost_usd: float = DEFAULT_MAX_BATCH_COST_USD,
         repo_root: Path = REPO_ROOT,
         dry_run: bool = False,
+        max_turns: Optional[int] = DEFAULT_MAX_TURNS,
     ) -> None:
         self.runner = runner
         self.max_calls_per_doc = max_calls_per_doc
@@ -129,6 +136,10 @@ class LLMGateway:
         self.max_batch_cost_usd = max_batch_cost_usd
         self.repo_root = Path(repo_root)
         self.dry_run = dry_run
+        # §2 실수7 대책: claude -p가 내부적으로 여러 턴을 돌면 캐시 재읽기가 누적되어
+        # 입력 토큰이 배가된다(실측: 93k→331k). 정수면 전 태스크 전역 강제,
+        # None(기본)이면 TASK_MAX_TURNS 태스크별 표를 따른다.
+        self.max_turns = max_turns
 
         self._calls_per_doc: dict[str, int] = {}
         self._batch_cost_usd: float = 0.0
@@ -284,6 +295,11 @@ class LLMGateway:
             "--model", model,
             "--output-format", "json",
         ]
+        # 전역 강제(self.max_turns)가 없으면 태스크별 표(TASK_MAX_TURNS)를 따른다.
+        effective_max_turns = self.max_turns if self.max_turns is not None \
+            else TASK_MAX_TURNS.get(task)
+        if effective_max_turns is not None:
+            args_base += ["--max-turns", str(effective_max_turns)]
 
         last_error: Optional[str] = None
         retries = 0
