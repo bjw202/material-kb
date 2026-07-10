@@ -29,3 +29,5 @@
 {"ts": "2026-07-10T07:58:04.112580+00:00", "task": "make_card", "doc_id": "satoh2025_gnp_pp", "model": "sonnet", "input_tokens": 26169, "output_tokens": 0, "cost_usd": 0.0, "retries": 0, "ok": true, "dry_run": true}
 {"ts": "2026-07-10T07:58:08.887518+00:00", "task": "map_tables", "doc_id": "satoh2025_gnp_pp", "model": "sonnet", "input_tokens": 47896, "output_tokens": 7767, "cost_usd": 0.199824, "retries": 0, "ok": true, "dry_run": false}
 {"ts": "2026-07-10T07:59:25.948765+00:00", "task": "make_card", "doc_id": "satoh2025_gnp_pp", "model": "sonnet", "input_tokens": 46552, "output_tokens": 3043, "cost_usd": 0.1215, "retries": 0, "ok": true, "dry_run": false}
+{"ts": "2026-07-10T08:16:53.956990+00:00", "task": "map_tables", "doc_id": "_p6_verify", "model": "sonnet", "input_tokens": 26358, "output_tokens": 0, "cost_usd": 0.0, "retries": 0, "ok": true, "dry_run": true}
+{"ts": "2026-07-10T08:16:53.957820+00:00", "task": "make_card", "doc_id": "_p6_verify", "model": "sonnet", "input_tokens": 26169, "output_tokens": 0, "cost_usd": 0.0, "retries": 0, "ok": true, "dry_run": true}

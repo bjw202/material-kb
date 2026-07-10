@@ -63,7 +63,7 @@ material-llm-wiki/
 └── ARCHITECTURE.md                # 이 문서
 ```
 
-- git이 원본. `kb/index/`만 파생(.gitignore). `corpus/`는 커밋한다(검수 근거인 page_image 포함; mock은 렌더 DPI를 절제해 용량 관리).
+- git이 원본 — 단, 저작권 있는 논문 재구성물(`corpus/`·`kb/docs/`·`kb/review/`)은 public 레포에서 gitignore로 제외하고 로컬+`backup/` 사본으로 보관한다(재인제스트 전 백업 필수인 이유). 구조·설정·metrics 등 나머지는 전부 커밋. `kb/index/`는 파생(.gitignore).
 - 개발 환경: macOS(집, 작성) + Windows(회사, pull only). 파이썬은 `uv run` 통일, 경로는 저장소 상대, 파일 I/O UTF-8 고정. 지난 저장소의 PowerShell/경로 가정은 이월하지 않는다.
 
 ## 2. 인제스트 파이프라인 — 단계와 책임

@@ -153,7 +153,7 @@ uv run python -m engine.kb_status               # ④ 상태·비용에 이상 �
 ## 5. 수정 후 헬스체크 명령 모음 (복사해서 순서대로)
 
 ```bash
-uv run pytest -q                                          # 전체 테스트 (현재 122건 기준)
+uv run pytest -q                                          # 전체 테스트 (현재 151건 기준)
 uv run python adapters/verify_contract.py data/staging/12_graphene_nanoplatelets_pp_composites  # 계약 자가검증
 uv run python -m engine.ingest --src data/staging/12_graphene_nanoplatelets_pp_composites --doc-id _healthcheck --dry-run   # 파이프라인 계획 (LLM 호출 없음)
 uv run python -m engine.build_index                       # 파생 인덱스 재생성 (멱등이어야 함)
