@@ -6,8 +6,8 @@ a단계(등록): src(dir|zip)를 corpus/{doc_id}/로 복사·해제. corpus는 �
 
 b단계(파싱): output.json의 pages[].layout[]을 children 재귀 포함 순회해(md가 아니라
 json이 소스) 정제 text.md(페이지 앵커 주석 유지), TABLE→tables/p{N}-t{ID}.json
-(html_raw 불변 + grid 전개), CAPTION 자간 정규화("T A B L E 2"→"Table 2") 후 bbox
-근접도로 표에 매칭, 서지 기계 필드로 card.yaml 뼈대 생성. LLM 호출 0회.
+(html_raw 불변 + grid 전개), CAPTION은 공백만 정리해 bbox 근접도로 표에 매칭,
+서지 기계 필드로 card.yaml 뼈대 생성. LLM 호출 0회.
 
 topics/key_claims/materials 등 판단 필드는 하류 LLM 단계 소관 — 여기서 넣지 않는다.
 """
@@ -33,44 +33,23 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # 본문에서 제외할 노이즈 유형(ARCHITECTURE §2 b단계).
 _NOISE_TYPES = {"PAGE_HEADER", "PAGE_FOOTER", "PAGENUMBER"}
 _MEDIA_TYPES = {"PICTURE", "CHART"}
-# 캡션 자간 정규화 대상 첫 단어(자간 벌림 복원).
-_CAPTION_KEYWORDS = ("TABLE", "FIGURE", "SCHEME")
 
 
 # --------------------------------------------------------------------------- #
-# 캡션 자간 정규화
+# 캡션 공백 정리
 # --------------------------------------------------------------------------- #
 def normalize_caption(text: str) -> str:
-    """자간 벌린 캡션 첫 단어 복원 + 공백 정리.
-
-    "T A B L E 2." → "Table 2.", "F I G U R E 3" → "Figure 3".
-    단독 대문자 연쇄를 캡션 첫 단어에만 적용하는 일반 규칙 — 알려진 키워드
-    (Table/Figure/Scheme)는 표준 표기로 복원한다.
-    """
+    """캡션 공백 정리(원문 글자는 건드리지 않는다)."""
     if not text:
         return ""
-    s = text.strip()
-    # 첫 단어가 "T A B L E" 같은 단독 대문자 연쇄면 한 단어로 합친다.
-    m = re.match(r"^((?:[A-Z]\s+){2,}[A-Z])(?=[\s.:0-9])", s)
-    if m:
-        collapsed = re.sub(r"\s+", "", m.group(1))
-        rest = s[m.end():]
-        if collapsed.upper() in _CAPTION_KEYWORDS:
-            collapsed = collapsed.capitalize()
-        s = collapsed + rest
-    else:
-        # 키워드가 자간 벌어진 채 첫 단어로 온 경우를 직접 복원.
-        for kw in _CAPTION_KEYWORDS:
-            spaced = r"\s+".join(list(kw))
-            s = re.sub(rf"^{spaced}\b", kw.capitalize(), s, count=1, flags=re.IGNORECASE)
-    return re.sub(r"[ \t]+", " ", s).strip()
+    return re.sub(r"[ \t]+", " ", text.strip())
 
 
 # --------------------------------------------------------------------------- #
 # 표 HTML → grid (stdlib html.parser, rowspan/colspan 직사각형화)
 # --------------------------------------------------------------------------- #
 class _TableHTMLParser(HTMLParser):
-    """doxa식 <table><tbody><tr><td> 파서. 셀 내 <br/>는 개행으로 보존."""
+    """HTML <table><tbody><tr><td> 표 파서. 셀 내 <br/>는 개행으로 보존."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -438,7 +417,7 @@ def _validate_corpus(corpus_dir: Path) -> list[str]:
         errors.append(f"표수 불일치: json TABLE {n_json_tables} vs md <table> {n_md_tables}")
 
     # 그림 파일 실존: md가 참조한 이미지가 실제로 있는지만 본다.
-    # 파일명 인코딩 규칙({page}p_{id} 대 중첩 미디어의 {page}p__{n})은 doxa 계약 지식이라
+    # 파일명 인코딩 규칙({page}p_{id} 대 중첩 미디어의 {page}p__{n})은 어댑터 계약 지식이라
     # adapters/verify_contract 소관이다 — 엔진은 참조-실존 대응만 확인한다.
     img_dir = corpus_dir / "markdown" / "images"
     missing_imgs = [ref for ref in re.findall(r"!\[[^\]]*\]\(images/([^)]+)\)", md)

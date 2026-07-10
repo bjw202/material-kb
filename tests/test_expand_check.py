@@ -235,13 +235,13 @@ def test_superscript_recovered_out_of_range_human():
 
 
 def test_bare_number_candidate_human():
-    # 마커 없는 "104" W/m·K: 복구/폐기 없이 value 보존 + doxa_corrupted_candidate → 검수.
+    # 마커 없는 "104" W/m·K: 복구/폐기 없이 value 보존 + superscript_loss_candidate → 검수.
     reg = MaterialRegistry()
     table = _one_cell_table("thermal_conductivity", "W/m·K", "104")
     result = expand_document([table], reg)
     rec = result.records[0]
     assert rec["value"] == 104.0
-    assert "doxa_corrupted_candidate" in rec["flags"]
+    assert "superscript_loss_candidate" in rec["flags"]
     summary = check_and_classify(result.records, [table], reg)
     assert summary["needs_human_review"] == 1 and summary["auto_confirmed"] == 0
 

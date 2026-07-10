@@ -66,12 +66,10 @@ def test_text_md_clean_and_anchored(ingested12):
     # json 소스 증명: md 파생 오염(\- 이스케이프, 문장중 <br />)이 없어야 한다.
     assert "\\-" not in text
     assert "<br />" not in text and "<br/>" not in text
-    # 캡션 자간 정규화(캡션 첫 단어 한정 — 본문 프로세의 그림 참조 자간은 원문 보존).
-    assert "Table 1." in text
-    assert "T A B L E" not in text
-    # 표/그림 캡션 줄은 첫 단어가 정규화된 표기(*Table.../*Figure...)로 시작한다.
-    cap_lines = [l for l in text.splitlines()
-                 if re.match(r"\*(Table|Figure|Scheme)\b", l)]
+    # 캡션은 공백만 정리하고 글자는 원문 그대로 보존한다(자간 벌림 보정 없음).
+    assert "T A B L E 1." in text
+    # 캡션 줄은 페이지당 CAPTION 요소 수만큼 "*...*"로 감싸 나온다.
+    cap_lines = [l for l in text.splitlines() if re.match(r"^\*[^*].*\*$", l)]
     assert len(cap_lines) == 15
 
 
@@ -117,7 +115,7 @@ def test_caption_matched_to_composition_table(ingested12):
         (tmp_path / "kb" / "docs" / "doc12" / "tables" / "p4-t5.json"
          ).read_text(encoding="utf-8"))
     assert obj["caption_matched_by"] == "bbox_proximity"
-    assert obj["caption"].startswith("Table 1.")
+    assert obj["caption"].startswith("T A B L E 1.")
 
 
 def test_card_skeleton_mechanical_only(ingested12):

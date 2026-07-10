@@ -7,8 +7,7 @@ auto_confirm:
     - material_matched_confirmed_registry  # 이미 confirmed된 항목에 매칭 (신규 델타 아님)
     - mapping_confidence: high         # 컬럼 매핑 high + 결정적 헤더 휴리스틱과 무충돌
   no_flags:
-    - doxa_corrupted
-    - doxa_corrupted_candidate   # 맨숫자 "104" 등 위첨자 소실 후보(범위 밖) → 항상 검수
+    - superscript_loss_candidate   # 맨숫자 "104" 등 위첨자 소실 후보(범위 밖) → 항상 검수
     - range_hint_outlier         # 정규화 값이 물성 range_hint 자릿수 이탈
     - needs_image_review
     - secondary_ambiguous

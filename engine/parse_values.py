@@ -7,7 +7,7 @@
 오염 대응(ARCHITECTURE §0 lever ②):
   - "1.2×104"처럼 ×10 뒤 평문 지수는 복구 가능 → value=1.2e4 + flag superscript_recovered.
   - 맨 숫자가 10으로 시작하는 3~4자리("104","1015")가 property range_hint 밖이면
-    → flag doxa_corrupted_candidate. 판정 불가면 플래그 없음(과탐지 억제).
+    → flag superscript_loss_candidate. 판정 불가면 플래그 없음(과탐지 억제).
 
 CLI:  uv run python engine/parse_values.py "35 ± 3"
 """
@@ -173,7 +173,7 @@ def parse_value(value_raw: str, property_id: str | None = None,
         vnorm, _u = (convert(pv.value, unit, _dimension_of(property_id))
                      if unit else (pv.value, None))
         if vnorm is not None and check_range(vnorm, property_id) is False:
-            pv.flags.append("doxa_corrupted_candidate")
+            pv.flags.append("superscript_loss_candidate")
 
     return pv
 
@@ -216,7 +216,7 @@ def _dimension_of(property_id: str | None) -> str | None:
 def check_range(value_normalized: float | None, property_id: str) -> bool | None:
     """정규화 값이 property_id의 value_range_hint 안이면 True, 밖이면 False, hint 없으면 None.
 
-    doxa_corrupted_candidate 판정용 — 호출부가 이미 '10 접두 3~4자리' 같은 강한 패턴
+    superscript_loss_candidate 판정용 — 호출부가 이미 '10 접두 3~4자리' 같은 강한 패턴
     게이트를 통과시킨 뒤에만 쓰므로 여기선 엄격히(범위 밖=False) 본다.
     """
     if value_normalized is None:
