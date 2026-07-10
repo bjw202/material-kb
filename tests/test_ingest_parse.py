@@ -1,4 +1,5 @@
-"""ingest_parse a·b단계 — 실물 doxa 예시(12·04)를 임시 corpus로 인제스트해 검증."""
+"""ingest_parse a·b단계 — 실물 PDF 예시(12·04)의 pdf_direct 산출물을 임시 corpus로
+인제스트해 검증."""
 
 import json
 import re
@@ -9,13 +10,13 @@ import pytest
 import engine.ingest_parse as ip
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DATA = REPO_ROOT / "data" / "doxa_out"
+DATA = REPO_ROOT / "data" / "staging"
 EX12 = DATA / "12_graphene_nanoplatelets_pp_composites"
 EX04 = DATA / "04_Cu_Ni_coating_carbon_fiber_2019"
 
 pytestmark = pytest.mark.skipif(
     not EX12.exists() or not EX04.exists(),
-    reason="실물 doxa 예시가 없음(data/doxa_out/)")
+    reason="실물 스테이징 예시가 없음(data/staging/, pdf_direct.py로 생성)")
 
 
 def _json_table_anchors(src: Path) -> list[str]:
@@ -66,8 +67,8 @@ def test_text_md_clean_and_anchored(ingested12):
     # json 소스 증명: md 파생 오염(\- 이스케이프, 문장중 <br />)이 없어야 한다.
     assert "\\-" not in text
     assert "<br />" not in text and "<br/>" not in text
-    # 캡션은 공백만 정리하고 글자는 원문 그대로 보존한다(자간 벌림 보정 없음).
-    assert "T A B L E 1." in text
+    # 캡션은 재구성 없이 원문 그대로(대소문자·구두점) 보존한다.
+    assert "Table 1. Composition of polypropylene composites." in text
     # 캡션 줄은 페이지당 CAPTION 요소 수만큼 "*...*"로 감싸 나온다.
     cap_lines = [l for l in text.splitlines() if re.match(r"^\*[^*].*\*$", l)]
     assert len(cap_lines) == 15
@@ -96,7 +97,7 @@ def test_tables_written_with_contract_fields(ingested12):
 
     for anchor, raw in raw_by_anchor.items():
         obj = json.loads((tdir / f"{anchor}.json").read_text(encoding="utf-8"))
-        # html_raw 바이트 동일(원문 불변).
+        # html_raw는 원문 불변(바이트 동일)
         assert obj["html_raw"] == raw
         assert obj["anchor"] == anchor and obj["table_id"] == anchor
         # grid 직사각형.
@@ -115,7 +116,7 @@ def test_caption_matched_to_composition_table(ingested12):
         (tmp_path / "kb" / "docs" / "doc12" / "tables" / "p4-t5.json"
          ).read_text(encoding="utf-8"))
     assert obj["caption_matched_by"] == "bbox_proximity"
-    assert obj["caption"].startswith("T A B L E 1.")
+    assert obj["caption"].startswith("Table 1.")
 
 
 def test_card_skeleton_mechanical_only(ingested12):

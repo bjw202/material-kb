@@ -1,13 +1,9 @@
 # 파생 인덱스 — build_index.py로 언제든 재생성
 kb/index/
 
-# mock-doxa 스테이징 출력 — PDF에서 재생성 가능
-data/doxa_out/
-# pdf_direct 스테이징 출력 — PDF에서 재생성 가능 + 논문 전문 재구성물(저작권)
-data/staging/
-# 회사에서 받은 진짜 doxa zip 투입함 — 원문이므로 내용물 커밋 금지 (폴더는 유지)
-data/doxa_in/*
-!data/doxa_in/.gitkeep
+# data/ 전체 로컬 전용 — staging(PDF에서 재생성 가능 + 논문 전문 재구성물·저작권),
+# 레거시 doxa 산출물(doxa_in/doxa_out, 사용자 정리 대상)
+data/
 
 # Python
 __pycache__/
@@ -19,7 +15,7 @@ __pycache__/
 .DS_Store
 
 # ── public 레포 제외 대상 (저작권·사내 맥락) ──
-# 논문 원문 PDF — 출판사 저작권(재배포 금지). 로컬 보관, 회사는 진짜 doxa로 인제스트
+# 논문 원문 PDF — 출판사 저작권(재배포 금지). 로컬 보관, pdf_direct로 인제스트
 polymer-paper-download/
 # 논문 전문 재구성물(text.md·표·페이지 이미지) — 원문과 동일한 저작권 지위
 corpus/

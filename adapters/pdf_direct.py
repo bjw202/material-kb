@@ -316,10 +316,7 @@ def _column_spans(table_rows: list[list]) -> list[tuple[float, float]]:
 
 
 def grid_to_html(grid: list[list[str]]) -> str:
-    """grid → doxa식 raw HTML 표(thead 없음, tbody/tr/td, 셀 내 개행은 <br/>).
-
-    진짜 doxa는 닫는 </table> 뒤에 공백을 붙여 온다 — 이 어댑터도 같은 형태로 맞춘다.
-    """
+    """grid → raw HTML 표(thead 없음, tbody/tr/td, 셀 내 개행은 <br/>)."""
     parts = ["<table><tbody>"]
     for row in grid:
         parts.append("<tr>")
@@ -327,7 +324,7 @@ def grid_to_html(grid: list[list[str]]) -> str:
             cell_html = cell.replace("\n", "<br/>")
             parts.append(f"<td>{cell_html}</td>")
         parts.append("</tr>")
-    parts.append("</tbody></table>  ")
+    parts.append("</tbody></table>")
     return "".join(parts)
 
 

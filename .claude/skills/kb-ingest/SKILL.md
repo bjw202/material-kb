@@ -1,18 +1,18 @@
 ---
 name: kb-ingest
-description: 새 문서(PDF 또는 doxa zip)를 지식베이스에 인제스트한다. /kb-ingest {경로} [--doc-id id] [--dry-run]. 배치는 여러 경로를 주면 문서 직렬로 처리. 산출은 kb/docs/{doc_id}/* (draft) + 검수 대기열.
+description: 새 문서(PDF)를 지식베이스에 인제스트한다. /kb-ingest {경로} [--doc-id id] [--dry-run]. 배치는 여러 경로를 주면 문서 직렬로 처리. 산출은 kb/docs/{doc_id}/* (draft) + 검수 대기열.
 ---
 
 # /kb-ingest — 문서 인제스트
 
-입력 1건 = PDF(집, mock-doxa 경유) 또는 doxa zip(회사). 모든 LLM 판단은 스크립트 내부 게이트웨이에서 일어난다 — **이 세션은 문서 본문을 읽지 않는다** (오류 원인 확인 때만 예외적으로 해당 구간만).
+입력 1건 = born-digital PDF. `adapters/pdf_direct.py`가 PDF에서 직접 계약 산출물(output.json·markdown·page_image)을 만든다. 모든 LLM 판단은 스크립트 내부 게이트웨이에서 일어난다 — **이 세션은 문서 본문을 읽지 않는다** (오류 원인 확인 때만 예외적으로 해당 구간만).
 
 ## 절차 (문서 1건)
 
 1. **doc_id 결정**: `{제1저자성}{연도}_{슬러그}` ASCII 소문자 (예: `satoh2025_gnp_pp`). PDF 파일명·첫 페이지에서 유도하되 불확실하면 사용자에게 확인. 기존 `kb/docs/*/card.yaml` title과 대조해 **중복이면 중단**하고 사용자에게 보고.
-2. **스테이징**: PDF면 `uv run python adapters/mock_doxa.py {pdf} --out data/doxa_out/{doc_id}/` (오염 주입 기본 켜짐 유지). zip이면 `uv run python adapters/doxa_zip.py {zip} --out data/doxa_out/{doc_id}/`.
-3. **(선택) 비용 사전 확인**: 사용자가 요청했거나 새 문서 유형이면 `uv run python -m engine.ingest --src data/doxa_out/{doc_id} --doc-id {doc_id} --dry-run` 으로 호출 계획을 먼저 보고.
-4. **인제스트**: `uv run python -m engine.ingest --src data/doxa_out/{doc_id} --doc-id {doc_id} [--model sonnet]`
+2. **스테이징**: `uv run python adapters/pdf_direct.py {pdf} --out data/staging/{doc_id}/` — 산출 직후 자체 계약검증까지 통과해야 exit 0.
+3. **(선택) 비용 사전 확인**: 사용자가 요청했거나 새 문서 유형이면 `uv run python -m engine.ingest --src data/staging/{doc_id} --doc-id {doc_id} --dry-run` 으로 호출 계획을 먼저 보고.
+4. **인제스트**: `uv run python -m engine.ingest --src data/staging/{doc_id} --doc-id {doc_id} [--model sonnet]`
    - 내부: corpus 승격(불변 보호+계약 교차검증) → 결정적 파싱 → LLM 컬럼매핑 번들 1회 → 결정적 전개 → 미매칭 재료 있을 때만 정규화 1회 → 카드 1회 → 검증·티어 분류.
    - 실패(exit≠0) 시 조용히 재시도하지 말고 stderr 원인을 사용자에게 보고.
 5. **보고**: stdout 요약 + `kb/docs/{doc_id}/metrics.json`의 실측(호출 수·토큰·비용 USD)을 그대로 인용해 보고. 검수 대기열(`kb/review/{doc_id}.md`) 유무와 항목 수, 자동확정/검수 분할 수, 레지스트리 델타 유무를 함께.
